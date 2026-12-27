@@ -14,6 +14,7 @@ final class Preferences
     private final Map<String, Options> cache = new ConcurrentHashMap<>();
     volatile int rows = 5;
     volatile boolean hints = true;
+    volatile boolean fuzzy = true;
 
     Preferences(ConfigManager config) { this.config = config; reload(); }
 
@@ -23,7 +24,14 @@ final class Preferences
         if (config == null) return;
         Integer n = config.getConfiguration(GROUP, "rows", Integer.class);
         rows = n == null ? 5 : Math.max(1, Math.min(12, n));
+        fuzzy = !"false".equals(config.getConfiguration(GROUP, "fuzzySearch"));
         hints = !"false".equals(config.getConfiguration(GROUP, "hints"));
+    }
+
+    void setFuzzy(boolean value)
+    {
+        fuzzy = value;
+        if (config != null) config.setConfiguration(GROUP, "fuzzySearch", value);
     }
 
     void general(int max, boolean warn)

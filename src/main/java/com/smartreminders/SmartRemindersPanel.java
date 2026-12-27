@@ -17,6 +17,7 @@ final class SmartRemindersPanel extends PluginPanel
 {
     private final SmartRemindersPlugin plugin;
     private final Preferences prefs;
+    private final JCheckBox fuzzy;
     private final JTextField search = new JTextField();
     private final JComboBox<String> category = new JComboBox<>();
     private final JComboBox<Rule> rule = new JComboBox<>();
@@ -68,6 +69,7 @@ final class SmartRemindersPanel extends PluginPanel
         searchLabel.setLabelFor(search);
         add(searchLabel);
         add(search);
+        fuzzy = check(this,"Fuzzy search",prefs.fuzzy,b -> { prefs.setFuzzy(b); filter(); });
         rule.setRenderer(new DefaultListCellRenderer()
         {
             @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean selected, boolean focus)
@@ -103,15 +105,23 @@ final class SmartRemindersPanel extends PluginPanel
         loading = true;
         String group = (String)category.getSelectedItem();
         String query = search.getText().trim().toLowerCase(Locale.ROOT);
-        rule.removeAllItems();
+        java.util.List<String> terms = Arrays.asList(query.split("\\s+"));
+        Vector<Rule> results = new Vector<>();
+        java.util.List<Rule> similar = new ArrayList<>();
         for (Rule r : plugin.catalogue.rules)
         {
-            if (!(r.title + " " + r.group).toLowerCase(Locale.ROOT).contains(query)) continue;
+            String text = (r.title + " " + r.group).toLowerCase(Locale.ROOT);
             if ("All rules".equals(group) || r.group.equals(group)
                 || ("Enabled".equals(group) && prefs.get(r).enabled)
                 || ("Possible duplicates".equals(group) && !plugin.overlap.hint(r).isEmpty()))
-                rule.addItem(r);
+            {
+                if (text.contains(query)) results.add(r);
+                else if (prefs.fuzzy && net.runelite.client.util.Text.matchesSearchTerms(
+                    terms, Arrays.asList(text.split("\\s+")))) similar.add(r);
+            }
         }
+        results.addAll(similar);
+        rule.setModel(new DefaultComboBoxModel<>(results));
         loading = false;
         edit();
     }
@@ -226,7 +236,7 @@ final class SmartRemindersPanel extends PluginPanel
     }
 
     void feedback(String msg) { SwingUtilities.invokeLater(() -> feedback.setText(wrap(msg))); }
-    void reload() { filter(); syncPause(); }
+    void reload() { fuzzy.setSelected(prefs.fuzzy); filter(); syncPause(); }
 
     private void colour(String name, int rgb, IntConsumer update)
     {
@@ -332,7 +342,7 @@ final class SmartRemindersPanel extends PluginPanel
         return box;
     }
 
-    private void check(JPanel p, String name, boolean value, Consumer<Boolean> change)
+    private JCheckBox check(JPanel p, String name, boolean value, Consumer<Boolean> change)
     {
         JPanel line = new JPanel(new BorderLayout());
         line.setOpaque(false);
@@ -351,6 +361,7 @@ final class SmartRemindersPanel extends PluginPanel
         b.setOpaque(false);
         b.addActionListener(e -> { change.accept(b.isSelected()); if (p!=this) save(); if (name.startsWith("Use %")) edit(); });
         p.add(withHelp(line,name));
+        return b;
     }
 
     private void number(JPanel p,String name,int value,int min,int max,IntConsumer change)

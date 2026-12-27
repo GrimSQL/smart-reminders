@@ -102,6 +102,27 @@ public class RenderTest
                 ImageIO.write(expanded,"png",new File(dir,"help.png"));
                 help.doClick(0);
                 assertEquals(height,panel.getPreferredSize().height);
+                assertNotNull(findButton(panel,"Fuzzy search"));
+                JTextField search = (JTextField)java.util.Arrays.stream(panel.getComponents())
+                    .filter(JTextField.class::isInstance).findFirst().get();
+                assertTrue(p.prefs.fuzzy);
+                search.setText("goadign");
+                JComboBox<?> results = (JComboBox<?>)java.util.Arrays.stream(panel.getComponents())
+                    .filter(JComboBox.class::isInstance).skip(1).findFirst().get();
+                assertEquals("Goading potion", ((Rule)results.getSelectedItem()).title);
+                search.setText("potion goading");
+                assertEquals("Goading potion", ((Rule)results.getSelectedItem()).title);
+                search.setText("goadign");
+                Container box = findButton(panel,"Fuzzy search").getParent();
+                JPanel row = (JPanel)((BorderLayout)box.getLayout()).getLayoutComponent(BorderLayout.CENTER);
+                JCheckBox toggle = (JCheckBox)((BorderLayout)row.getLayout()).getLayoutComponent(BorderLayout.EAST);
+                assertTrue(toggle.isSelected());
+                toggle.doClick(0);
+                assertFalse(p.prefs.fuzzy);
+                assertNull(findButton(panel,"Conditions"));
+                search.setText("GOADING");
+                assertNotNull(findButton(panel,"Conditions"));
+                search.setText("");
                 JButton delivery = findButton(panel,"Delivery");
                 assertEquals(0xffdc8a00,delivery.getForeground().getRGB());
                 delivery.doClick(0);

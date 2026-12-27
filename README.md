@@ -14,6 +14,7 @@ Click a **?** to expand a setting's help. Click it again to close it. Thresholds
 
 ![Sidebar help](docs/help.png)
 
+* Fuzzy search starts on for each profile. It uses RuneLite's search matching and lists literal matches first. Disable it for a case-insensitive phrase search.
 * Search by item or activity. A stock entry monitors remaining doses. A timer entry monitors the effect. A boost entry monitors a skill after an observed use. See the [complete rule list](docs/rules.md) for individual defaults.
 * Each rule supports a banner, custom text, chat, RuneLite notification, WAV, a single screen flash and item highlighting where an item is known. Sound and flashes start off. A RuneLite notification can also play the global notification sound.
 * For a custom WAV, put a short PCM file directly in `.runelite/notifications` under the running client's home. Enter its filename, click Test sound and enable Custom WAV. Maximum 5 seconds and 4 MB. Use simple ASCII filenames. Volume depends on mixer gain support. Sounds play in order. The queue retains up to eight waiting sounds and drops requests older than six seconds.

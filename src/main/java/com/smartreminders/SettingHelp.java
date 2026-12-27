@@ -7,6 +7,7 @@ final class SettingHelp
         switch (name)
         {
             case "Smart Reminders": return "Pick a category and search by name. A + marks enabled rules. Changes save automatically. Pause affects all rules. Reset alerts clears tracking without changing your settings.";
+            case "Fuzzy search": return "Find similar spellings and words in any order. Try goadign for Goading potion. Exact text matches come first. Turn off to require the typed phrase in the name or category.";
             case "Stack rows": return "Show 1 to 12 rows at once. Higher priorities appear first. Extra pages rotate every six game ticks. Hold Alt to drag the stack.";
             case "Check other plugins": return "Choose Possible duplicates to see which known plugins may also alert you. Review their settings before turning anything off. This check never changes another plugin.";
             case "Enabled": return "Turn this rule on or off. All selected conditions must be met." +
