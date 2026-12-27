@@ -28,7 +28,7 @@ final class PotionParty extends Overlay
         Polygon shape = new Polygon();
         for (int i=0;i<xy.length;i+=2) shape.addPoint(xy[i],xy[i+1]);
         g.clip(shape);
-        g.drawImage(pete,0,0,null);
+        g.drawImage(pete,0,0,360,980,null);
         g.dispose();
     }
 

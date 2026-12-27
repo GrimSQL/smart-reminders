@@ -11,6 +11,43 @@ import static org.junit.Assert.*;
 
 public class AudioQueueTest
 {
+    private static AudioInputStream decode(String name) throws Exception
+    {
+        byte[] wav = AudioQueue.load(name);
+        assertTrue(AudioQueue.durationMillis(wav) > 0);
+        return javax.sound.sampled.AudioSystem.getAudioInputStream(new java.io.ByteArrayInputStream(wav));
+    }
+
+    @Test
+    public void rejectsTruncatedAndLongClips() throws Exception
+    {
+        byte[] wav = AudioQueue.load("Ping").clone();
+        assertEquals(280,AudioQueue.durationMillis(wav));
+        assertThrows(IOException.class,() -> AudioQueue.durationMillis(java.util.Arrays.copyOf(wav,45)));
+        ByteBuffer fields = ByteBuffer.wrap(wav).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        fields.putInt(24,1000).putInt(28,2000);
+        assertThrows(IOException.class,() -> AudioQueue.durationMillis(wav));
+        fields.putInt(40,Integer.MAX_VALUE);
+        assertThrows(IOException.class,() -> AudioQueue.durationMillis(wav));
+    }
+
+    @Test
+    public void delegatesPlaybackAndVolumeToRuneLite() throws Exception
+    {
+        net.runelite.client.audio.AudioPlayer player = org.mockito.Mockito.mock(net.runelite.client.audio.AudioPlayer.class);
+        java.util.concurrent.LinkedBlockingQueue<String> results = new java.util.concurrent.LinkedBlockingQueue<>();
+        try (AudioQueue queue = new AudioQueue(player))
+        {
+            queue.play("Click",50,results::add);
+            queue.play("Bell",0,results::add);
+            assertEquals("Sound played",results.poll(3,java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals("Sound muted",results.poll(3,java.util.concurrent.TimeUnit.SECONDS));
+            org.mockito.Mockito.verify(player).play(org.mockito.ArgumentMatchers.any(java.io.InputStream.class),
+                org.mockito.ArgumentMatchers.floatThat(db -> Math.abs(db + 6.0206f) < 0.001f));
+            org.mockito.Mockito.verifyNoMoreInteractions(player);
+        }
+    }
+
     @Test
     public void builtInsAreDistinctReplayablePcmEffects() throws Exception
     {
@@ -21,8 +58,8 @@ public class AudioQueueTest
             assertTrue(AudioQueue.safe(name));
             assertTrue(AudioQueue.isBuiltIn(name));
             assertFalse(AudioQueue.safeWav(name));
-            try (AudioInputStream input = AudioQueue.open(name);
-                 AudioInputStream replay = AudioQueue.open(name))
+            try (AudioInputStream input = decode(name);
+                 AudioInputStream replay = decode(name))
             {
                 AudioFormat format = input.getFormat();
                 assertEquals(AudioFormat.Encoding.PCM_SIGNED, format.getEncoding());
@@ -51,7 +88,7 @@ public class AudioQueueTest
         for (String name : new String[]{null, "", "ping", "Ping ", "../Ping", "../Ping.wav", "Ping.mp3"})
         {
             assertFalse(AudioQueue.safe(name));
-            assertThrows(IOException.class, () -> AudioQueue.open(name));
+            assertThrows(IOException.class, () -> AudioQueue.load(name));
         }
     }
 }

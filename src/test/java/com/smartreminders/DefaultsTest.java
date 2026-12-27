@@ -123,6 +123,9 @@ public class DefaultsTest
         java.awt.Graphics2D graphics = image.createGraphics();
         for (int i=0;i<6;i++) graphics.drawImage(PotionParty.frame(i*8+3),i*88,0,null);
         assertSame(PotionParty.frame(0),PotionParty.frame(48));
+        java.awt.image.BufferedImage sprite = javax.imageio.ImageIO.read(
+            PotionParty.class.getResource("party-pete.png"));
+        assertTrue(sprite.getWidth() * sprite.getHeight() * 4 <= 65536);
         graphics.dispose();
         Files.createDirectories(Path.of("build/screens"));
         Files.createDirectories(Path.of("build/dance"));

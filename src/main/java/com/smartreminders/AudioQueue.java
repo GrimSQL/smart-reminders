@@ -7,12 +7,22 @@ import java.util.Map;
 import java.util.concurrent.*;
 import java.util.function.Consumer;
 import java.util.function.DoubleUnaryOperator;
-import javax.sound.sampled.*;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import net.runelite.client.audio.AudioPlayer;
 import net.runelite.client.RuneLite;
 
 final class AudioQueue implements AutoCloseable
 {
-    private static final AudioFormat FORMAT = new AudioFormat(44100, 16, 1, true, false);
+    private static final int RATE = 44100;
+    private static final int MAX_BYTES = 4_000_000;
+    private final AudioPlayer player;
+
+    AudioQueue(AudioPlayer player)
+    {
+        this.player = player;
+    }
+
     private static final Map<String, byte[]> SOUNDS = new LinkedHashMap<>();
     static
     {
@@ -34,18 +44,24 @@ final class AudioQueue implements AutoCloseable
 
     private static byte[] effect(double duration, DoubleUnaryOperator signal)
     {
-        int frames = (int)Math.round(duration * FORMAT.getSampleRate());
+        int frames = (int)Math.round(duration * RATE);
         byte[] pcm = new byte[frames * 2];
         for (int i = 0; i < frames; i++)
         {
-            double t = i / (double)FORMAT.getSampleRate();
+            double t = i / (double)RATE;
             // Fade both ends to avoid clicks, leaving headroom for the mixer.
             double fade = Math.min(1, Math.min(i / 100.0, (frames - 1 - i) / 400.0));
             int sample = (int)(16000 * fade * signal.applyAsDouble(t));
             pcm[2 * i] = (byte)sample;
             pcm[2 * i + 1] = (byte)(sample >> 8);
         }
-        return pcm;
+        // RIFF/WAVE, mono signed 16-bit little-endian PCM.
+        ByteBuffer wav = ByteBuffer.allocate(44 + pcm.length).order(ByteOrder.LITTLE_ENDIAN);
+        wav.putInt(0x46464952).putInt(36 + pcm.length).putInt(0x45564157);
+        wav.putInt(0x20746d66).putInt(16).putShort((short)1).putShort((short)1);
+        wav.putInt(RATE).putInt(RATE * 2).putShort((short)2).putShort((short)16);
+        wav.putInt(0x61746164).putInt(pcm.length).put(pcm);
+        return wav.array();
     }
 
     private final ThreadPoolExecutor worker = new ThreadPoolExecutor(1, 1, 5, TimeUnit.SECONDS,
@@ -70,16 +86,54 @@ final class AudioQueue implements AutoCloseable
         return name != null && name.matches("[a-zA-Z0-9 _().-]{1,120}\\.[wW][aA][vV]") && !name.contains("..");
     }
 
-    static AudioInputStream open(String name) throws IOException, UnsupportedAudioFileException
+    static byte[] load(String name) throws IOException
     {
-        byte[] pcm = SOUNDS.get(name);
-        if (pcm != null)
-            return new AudioInputStream(new ByteArrayInputStream(pcm), FORMAT, pcm.length / FORMAT.getFrameSize());
+        if (isBuiltIn(name)) return SOUNDS.get(name);
         if (!safeWav(name)) throw new IOException();
         Path path = directory().resolve(name);
-        if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) || Files.size(path) > 4000000)
-            throw new IOException();
-        return AudioSystem.getAudioInputStream(path.toFile());
+        if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) throw new IOException();
+        try (InputStream stream = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS))
+        {
+            byte[] wav = stream.readNBytes(MAX_BYTES + 1);
+            if (wav.length > MAX_BYTES) throw new IOException();
+            return wav;
+        }
+    }
+
+    // AudioPlayer starts playback asynchronously. Pace the queue from the PCM frame count.
+    static long durationMillis(byte[] wav) throws IOException
+    {
+        ByteBuffer in = ByteBuffer.wrap(wav).order(ByteOrder.LITTLE_ENDIAN);
+        if (wav.length < 44 || in.getInt() != 0x46464952 || in.getInt() != wav.length - 8
+            || in.getInt() != 0x45564157) throw new IOException();
+        int rate = 0, stride = 0;
+        while (in.remaining() >= 8)
+        {
+            int id = in.getInt(), length = in.getInt();
+            if (length < 0 || length > in.remaining()) throw new IOException();
+            int end = in.position() + length;
+            if (id == 0x20746d66)
+            {
+                if (rate != 0 || length < 16 || in.getShort() != 1) throw new IOException();
+                int channels = in.getShort();
+                rate = in.getInt();
+                int bytesPerSecond = in.getInt();
+                stride = in.getShort();
+                int bits = in.getShort();
+                if (channels < 1 || channels > 2 || rate < 1 || rate > 384000 ||
+                    bits < 8 || bits > 32 || bits % 8 != 0 || stride != channels * bits / 8 ||
+                    bytesPerSecond != rate * stride) throw new IOException();
+            }
+            else if (id == 0x61746164)
+            {
+                if (rate == 0 || length == 0 || length % stride != 0 || length / stride > 5 * rate)
+                    throw new IOException();
+                return (1000L * (length / stride) + rate - 1) / rate;
+            }
+            if ((length & 1) != 0 && end == wav.length) throw new IOException();
+            in.position(end + (length & 1));
+        }
+        throw new IOException();
     }
 
     static Path directory() throws IOException
@@ -95,26 +149,13 @@ final class AudioQueue implements AutoCloseable
             if (System.nanoTime() > deadline) return;
             try
             {
-                try (AudioInputStream input = open(name);
-                     Clip clip = AudioSystem.getClip())
-                {
-                    if (input.getFrameLength() <= 0 || input.getFormat().getFrameRate() <= 0 ||
-                        input.getFrameLength() > input.getFormat().getFrameRate() * 5) throw new IOException();
-                    clip.open(input);
-                    if (volume == 0) return;
-                    if (clip.isControlSupported(FloatControl.Type.MASTER_GAIN))
-                    {
-                        FloatControl gain = (FloatControl)clip.getControl(FloatControl.Type.MASTER_GAIN);
-                        gain.setValue(Math.max(gain.getMinimum(), (float)(20 * Math.log10(volume / 100.0))));
-                    }
-                    CountDownLatch completed = new CountDownLatch(1);
-                    clip.addLineListener(event -> {
-                        if (event.getType() == LineEvent.Type.STOP) completed.countDown();
-                    });
-                    clip.start();
-                    completed.await(clip.getMicrosecondLength() / 1000 + 250, TimeUnit.MILLISECONDS);
-                    result.accept("Sound played");
-                }
+                if (volume <= 0) { result.accept("Sound muted"); return; }
+                byte[] wav = load(name);
+                long millis = durationMillis(wav);
+                float gain = (float)(20 * Math.log10(Math.min(volume,100) / 100.0));
+                player.play(new ByteArrayInputStream(wav),gain);
+                Thread.sleep(millis);
+                result.accept("Sound played");
             }
             catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             catch (Exception e)
