@@ -98,11 +98,22 @@ public class DefaultsTest
         assertFalse(PotionParty.potion(rule("Prayer")));
         for (Rule item : catalogue.rules)
             if (item.type == Type.STOCK) assertFalse(PotionParty.potion(item));
-        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(300,68,2);
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(528,108,2);
         java.awt.Graphics2D graphics = image.createGraphics();
-        for (int i=0;i<5;i++) graphics.drawImage(PotionParty.frame(i*3),i*60,0,null);
+        for (int i=0;i<6;i++) graphics.drawImage(PotionParty.frame(i*8+3),i*88,0,null);
+        assertSame(PotionParty.frame(0),PotionParty.frame(48));
         graphics.dispose();
         Files.createDirectories(Path.of("build/screens"));
+        Files.createDirectories(Path.of("build/dance"));
+        for (int i=0;i<48;i++)
+        {
+            java.awt.image.BufferedImage pose = PotionParty.frame(i);
+            int pixels = 0;
+            for (int y=0;y<pose.getHeight();y++) for (int x=0;x<pose.getWidth();x++)
+                if ((pose.getRGB(x,y) >>> 24) > 128) pixels++;
+            assertTrue("Empty dance frame "+i,pixels>700);
+            javax.imageio.ImageIO.write(pose,"png",new java.io.File(String.format("build/dance/%02d.png",i)));
+        }
         javax.imageio.ImageIO.write(image,"png",new java.io.File("build/screens/party.png"));
     }
 

@@ -68,7 +68,7 @@ final class SettingHelp
             case "Show timer while active": return "Display a quiet countdown before the warning. It does not send an extra notification.";
             case "Highlight item": return "Highlight the matching item in your inventory when one is available.";
             case "Match activity": return "Use each rule's activity filter, such as melee or thieving, where available.";
-            case "Potion party": return "A little bottle dances beside you when a carried potion is due. Try Preview stack here. Early warnings and active timers stay quiet.";
+            case "Party Pete dance": return "Party Pete dances beside you when a carried potion is due. Try Preview stack here. Early warnings and active timers stay quiet.";
             case "Flash for all reminders": return "Apply a screen flash to all notifications unless the rule has a custom flash or ignores it.";
             case "Custom screen flash": return "Use this rule's flash instead of the global style. Try Preview stack in game to test it.";
             case "Ignore global flash": return "Keep this rule quiet visually even when Flash for all reminders is on.";

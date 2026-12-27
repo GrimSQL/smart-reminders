@@ -287,7 +287,7 @@ final class SmartRemindersPanel extends PluginPanel
     private void editCommon(Rule r)
     {
         form = section("Delivery");
-        if (globalMode) check(form,"Potion party",o.potionParty,b -> o.potionParty=b);
+        if (globalMode) check(form,"Party Pete dance",o.potionParty,b -> o.potionParty=b);
         check(form,"Show on screen",o.banner,b -> o.banner=b);
         form.add(new JLabel(wrap("Shows a row on the game screen. Multiple reminders stack vertically.")));
         if (r.type == Type.TIMER || r.type == Type.BOOST || r.cannonAmmo())

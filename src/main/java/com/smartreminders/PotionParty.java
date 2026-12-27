@@ -9,11 +9,69 @@ import static com.smartreminders.Rule.*;
 final class PotionParty extends Overlay
 {
     private final SmartRemindersPlugin plugin;
-    private static final BufferedImage[] FRAMES = new BufferedImage[16];
-
-    static
+    private static final class Dance
     {
-        for (int i=0;i<FRAMES.length;i++) FRAMES[i] = frame(i);
+        static final BufferedImage[] FRAMES = new BufferedImage[48];
+        static
+        {
+            BufferedImage pete = net.runelite.client.util.ImageUtil.loadImageResource(PotionParty.class,"party-pete.png");
+            for (int i=0;i<FRAMES.length;i++) FRAMES[i] = pose(pete,i);
+        }
+    }
+
+    static BufferedImage frame(int i) { return Dance.FRAMES[Math.floorMod(i,48)]; }
+
+    // Joint pivots and silhouettes in the supplied 360 x 980 portrait.
+    private static void part(Graphics2D parent,BufferedImage pete,int... xy)
+    {
+        Graphics2D g = (Graphics2D)parent.create();
+        Polygon shape = new Polygon();
+        for (int i=0;i<xy.length;i+=2) shape.addPoint(xy[i],xy[i+1]);
+        g.clip(shape);
+        g.drawImage(pete,0,0,null);
+        g.dispose();
+    }
+
+    private static void leg(Graphics2D g,BufferedImage p,boolean left,double thigh,double shin)
+    {
+        Graphics2D l = (Graphics2D)g.create();
+        l.rotate(Math.toRadians(thigh),left?145:225,480);
+        if (left) part(l,p,94,447,180,452,187,533,170,694,55,681);
+        else part(l,p,165,449,280,452,315,686,211,691,188,532);
+        l.rotate(Math.toRadians(shin-thigh),left?119:261,664);
+        if (left) part(l,p,0,630,166,632,182,980,0,980);
+        else part(l,p,207,634,360,635,360,950,237,951);
+        l.dispose();
+    }
+
+    private static BufferedImage pose(BufferedImage p,int i)
+    {
+        BufferedImage result = new BufferedImage(88,108,BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = result.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        double beat = Math.sin(i*Math.PI/6), kick = Math.max(0,beat), step = Math.max(0,-beat);
+        double disco = (1+Math.tanh(4*Math.sin((i+2)*Math.PI/24)))/2;
+        g.setColor(new Color(0,0,0,80));
+        g.fillOval(20,99,47,6);
+        g.translate(43+beat*2,102);
+        g.scale(.092,.092);
+        g.translate(-180,-967+24*Math.abs(beat));
+        leg(g,p,false,-10-29*step,-2+13*step);
+        leg(g,p,true,13+45*kick,1-12*kick);
+        g.rotate(Math.toRadians(beat*5-3),180,457);
+        part(g,p,110,0,260,0,269,223,256,316,300,457,264,509,109,500,104,415,124,340,99,283,93,191,126,185);
+        Graphics2D arm = (Graphics2D)g.create();
+        arm.rotate(Math.toRadians(18+9*beat),85,235);
+        part(arm,p,25,188,104,187,101,288,118,334,75,360,9,296);
+        arm.rotate(Math.toRadians(-109+18*beat),81,318);
+        part(arm,p,0,332,70,299,117,322,87,491,0,493);
+        arm.dispose();
+        g.rotate(Math.toRadians(-22-46*disco-10*beat),278,248);
+        part(g,p,249,199,360,201,360,369,275,359,250,310);
+        g.rotate(Math.toRadians(-88+10*beat),313,351);
+        part(g,p,274,330,359,360,360,545,280,552,276,409,293,370);
+        g.dispose();
+        return result;
     }
 
     PotionParty(SmartRemindersPlugin plugin)
@@ -47,70 +105,9 @@ final class PotionParty extends Overlay
         if (feet == null) return null;
         int x = feet.getX(), y = feet.getY();
         int right = plugin.client.getViewportXOffset() + plugin.client.getViewportWidth();
-        int side = x+80 < right ? 1 : -1;
-        BufferedImage image = FRAMES[(int)(System.nanoTime()/75000000L) & 15];
-        graphics.drawImage(image,x+side*50-30,y-64,null);
+        int side = x+106 < right ? 1 : -1;
+        BufferedImage image = frame((int)((System.nanoTime()/70000000L)%48));
+        graphics.drawImage(image,x+side*62-44,y-102,null);
         return null;
-    }
-
-    // One two-step loop. The planted foot stays fixed while the other kicks.
-    static BufferedImage frame(int i)
-    {
-        BufferedImage image = new BufferedImage(60,68,BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = image.createGraphics();
-        g.scale(2,2);
-        double beat = Math.sin(i*Math.PI/8);
-        int sway = (int)Math.round(2*beat), lift = Math.abs(sway);
-        Color ink = new Color(0x191729), gold = new Color(0xffc549);
-        Color mint = new Color(0x52f7ce), pink = new Color(0xff557c);
-        g.setColor(new Color(0,0,0,85));
-        g.fillOval(7,29,16,3);
-        for (int j=0;j<8;j++)
-        {
-            g.setColor(j%3==0 ? gold : j%3==1 ? mint : pink);
-            g.fillRect((j%2==0 ? 1 : 25)+(i+j*3)%4,2+(i*2+j*7)%24,1,2);
-        }
-        g.translate(15+sway,23-lift);
-        for (int side : new int[]{-1,1})
-        {
-            int kick = Math.max(0,-side*sway);
-            int foot = side*(3+kick)-sway, bottom = 7+lift-2*kick;
-            g.setColor(ink);
-            g.setStroke(new BasicStroke(2));
-            g.drawLine(side*3,2,foot,bottom);
-            g.fillRoundRect(foot-2,bottom-1,5,3,2,2);
-            g.setColor(gold);
-            g.fillRect(foot-1,bottom,3,1);
-            int hand = -5-side*sway*2;
-            g.setColor(ink);
-            g.drawLine(side*5,-1,side*10,hand);
-            g.fillOval(side*10-2,hand-2,5,5);
-            g.setColor(Color.WHITE);
-            g.fillOval(side*10-1,hand-1,3,3);
-        }
-        g.setColor(ink);
-        g.fillOval(-7,-9,15,14);
-        g.fillRect(-3,-12,7,6);
-        g.setColor(new Color(0xd3faff));
-        g.fillOval(-6,-8,13,12);
-        g.fillRect(-2,-11,5,6);
-        g.setColor(new Color(0x008873));
-        g.fillOval(-5,-6,11,9);
-        g.setColor(mint);
-        g.fillOval(-5,-6,11,7);
-        g.setColor(ink);
-        g.fillRect(-3,-4,2,2);
-        g.fillRect(2,-4,2,2);
-        g.fillRect(-1,-1,3,1);
-        g.fillPolygon(new int[]{-5,0,6},new int[]{-10,-21,-10},3);
-        g.setColor(pink);
-        g.fillPolygon(new int[]{-4,0,5},new int[]{-11,-19,-11},3);
-        g.setColor(gold);
-        g.fillRect(-2,-15,5,2);
-        g.fillOval(-1,-21,3,3);
-        g.setColor(Color.WHITE);
-        g.fillRect(-4,-6,2,1);
-        g.dispose();
-        return image;
     }
 }
