@@ -1,4 +1,4 @@
-package com.cuereminders;
+package com.smartreminders;
 
 import java.util.*;
 import net.runelite.api.*;
@@ -8,10 +8,10 @@ import net.runelite.client.game.ItemManager;
 import org.junit.Test;
 import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
-import static com.cuereminders.Rule.*;
-import static com.cuereminders.Engine.*;
+import static com.smartreminders.Rule.*;
+import static com.smartreminders.Engine.*;
 
-public class CueTest
+public class SmartRemindersTest
 {
     final Catalogue cat = new Catalogue();
     final Client client = mock(Client.class);
@@ -103,7 +103,7 @@ public class CueTest
 
     @Test public void onlyOwnRandom() throws Exception
     {
-        CuePlugin p = new CuePlugin();
+        SmartRemindersPlugin p = new SmartRemindersPlugin();
         p.client=client;
         p.tracker=t;
         NPC npc = mock(NPC.class);

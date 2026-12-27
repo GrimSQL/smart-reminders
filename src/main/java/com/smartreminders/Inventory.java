@@ -1,4 +1,4 @@
-package com.cuereminders;
+package com.smartreminders;
 
 import java.util.*;
 import java.util.regex.*;

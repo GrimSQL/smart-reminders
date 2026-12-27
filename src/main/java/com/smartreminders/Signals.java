@@ -1,9 +1,9 @@
-package com.cuereminders;
+package com.smartreminders;
 
 import java.util.*;
 import java.util.regex.*;
-import static com.cuereminders.Rule.*;
-import static com.cuereminders.Engine.*;
+import static com.smartreminders.Rule.*;
+import static com.smartreminders.Engine.*;
 import static net.runelite.api.gameval.SpotanimID.*;
 
 final class Signals

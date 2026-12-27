@@ -1,4 +1,4 @@
-package com.cuereminders;
+package com.smartreminders;
 
 import java.awt.*;
 import java.util.*;
@@ -11,11 +11,11 @@ import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.client.util.ImageUtil;
 import net.runelite.client.util.SwingUtil;
-import static com.cuereminders.Rule.*;
+import static com.smartreminders.Rule.*;
 
-final class CuePanel extends PluginPanel
+final class SmartRemindersPanel extends PluginPanel
 {
-    private final CuePlugin plugin;
+    private final SmartRemindersPlugin plugin;
     private final Preferences prefs;
     private final JTextField search = new JTextField();
     private final JComboBox<String> category = new JComboBox<>();
@@ -24,7 +24,7 @@ final class CuePanel extends PluginPanel
     private final Set<String> expanded = new HashSet<>(Set.of("Conditions"));
     private JPanel form;
     private static final ImageIcon CLOSED = new ImageIcon(ImageUtil.luminanceOffset(
-        ImageUtil.loadImageResource(CuePanel.class, "/util/arrow_right.png"), -121));
+        ImageUtil.loadImageResource(SmartRemindersPanel.class, "/util/arrow_right.png"), -121));
     private static final ImageIcon OPEN = new ImageIcon(ImageUtil.rotateImage(
         (java.awt.image.BufferedImage)CLOSED.getImage(), Math.PI/2));
     private final JButton pause = new JButton();
@@ -34,7 +34,7 @@ final class CuePanel extends PluginPanel
     private Rule current;
     private Options o;
 
-    CuePanel(CuePlugin plugin)
+    SmartRemindersPanel(SmartRemindersPlugin plugin)
     {
         setBackground(ColorScheme.DARK_GRAY_COLOR);
         setBorder(BorderFactory.createEmptyBorder(10,10,10,10));
@@ -45,10 +45,10 @@ final class CuePanel extends PluginPanel
         rule.setBackground(ColorScheme.DARKER_GRAY_COLOR);
         this.plugin = plugin;
         prefs = plugin.prefs;
-        JLabel heading = new JLabel("Cue Reminders");
+        JLabel heading = new JLabel("Smart Reminders");
         heading.setFont(FontManager.getRunescapeBoldFont());
         heading.setForeground(Color.WHITE);
-        add(heading);
+        add(withHelp(heading, "Smart Reminders"));
         JPanel actions = new JPanel(new GridLayout(1,2,4,0));
         actions.setOpaque(false);
         actions.add(pause);
@@ -238,7 +238,7 @@ final class CuePanel extends PluginPanel
     {
         JTextField f = new JTextField(value);
         f.setBackground(ColorScheme.DARKER_GRAY_COLOR);
-        form.add(new JLabel(label));
+        form.add(withHelp(new JLabel(label),label));
         form.add(f);
         f.getDocument().addDocumentListener(new DocumentListener()
         {
@@ -288,6 +288,50 @@ final class CuePanel extends PluginPanel
         return body;
     }
 
+    private JPanel withHelp(JComponent row, String name)
+    {
+        JPanel box = new JPanel(new BorderLayout(3,3));
+        box.setOpaque(false);
+        JButton help = new JButton("?");
+        SwingUtil.removeButtonDecorations(help);
+        help.setFont(FontManager.getRunescapeBoldFont());
+        help.setMargin(new Insets(0,0,0,0));
+        help.setBorder(BorderFactory.createEmptyBorder());
+        help.setPreferredSize(new Dimension(13,20));
+        help.setForeground(Color.LIGHT_GRAY);
+        help.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        help.setName(name);
+        help.getAccessibleContext().setAccessibleName("Help for " + name);
+        String explanation = wrap(SettingHelp.explain(name,current));
+        help.setToolTipText(explanation);
+        help.addActionListener(e -> {
+            BorderLayout layout = (BorderLayout)box.getLayout();
+            Component details = layout.getLayoutComponent(BorderLayout.SOUTH);
+            if (details == null)
+            {
+                JLabel text = new JLabel(explanation);
+                text.setOpaque(true);
+                text.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+                text.setForeground(Color.WHITE);
+                text.setBorder(BorderFactory.createEmptyBorder(5,6,5,6));
+                box.add(text,BorderLayout.SOUTH);
+                help.setForeground(ColorScheme.BRAND_ORANGE);
+                help.setToolTipText("Close help");
+            }
+            else
+            {
+                box.remove(details);
+                help.setForeground(Color.LIGHT_GRAY);
+                help.setToolTipText(explanation);
+            }
+            revalidate();
+            repaint();
+        });
+        box.add(help,BorderLayout.WEST);
+        box.add(row,BorderLayout.CENTER);
+        return box;
+    }
+
     private void check(JPanel p, String name, boolean value, Consumer<Boolean> change)
     {
         JPanel line = new JPanel(new BorderLayout());
@@ -306,7 +350,7 @@ final class CuePanel extends PluginPanel
         line.add(b, BorderLayout.EAST);
         b.setOpaque(false);
         b.addActionListener(e -> { change.accept(b.isSelected()); if (p!=this) save(); if (name.startsWith("Use %")) edit(); });
-        p.add(line);
+        p.add(withHelp(line,name));
     }
 
     private void number(JPanel p,String name,int value,int min,int max,IntConsumer change)
@@ -322,6 +366,6 @@ final class CuePanel extends PluginPanel
         spin.addChangeListener(e -> { change.accept((Integer)spin.getValue()); if (p!=this) save(); });
         line.add(label,BorderLayout.CENTER);
         line.add(spin,BorderLayout.EAST);
-        p.add(line);
+        p.add(withHelp(line,name));
     }
 }

@@ -1,4 +1,4 @@
-package com.cuereminders;
+package com.smartreminders;
 
 import java.util.*;
 import net.runelite.api.*;
@@ -8,9 +8,9 @@ import net.runelite.api.widgets.Widget;
 import net.runelite.client.game.ItemManager;
 import static net.runelite.api.gameval.VarbitID.*;
 import static net.runelite.api.gameval.VarPlayerID.*;
-import static com.cuereminders.Rule.*;
-import static com.cuereminders.Rule.Activity.*;
-import static com.cuereminders.Engine.*;
+import static com.smartreminders.Rule.*;
+import static com.smartreminders.Rule.Activity.*;
+import static com.smartreminders.Engine.*;
 
 final class Tracker
 {

@@ -1,4 +1,4 @@
-package com.cuereminders;
+package com.smartreminders;
 
 import javax.swing.SwingUtilities;
 import net.runelite.api.*;
@@ -18,7 +18,7 @@ import org.mockito.*;
 import java.util.List;
 import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
-import static com.cuereminders.Rule.*;
+import static com.smartreminders.Rule.*;
 
 public class IntegrationTest
 {
@@ -30,10 +30,10 @@ public class IntegrationTest
     @Mock PluginManager plugins;
     @Mock OverlayManager overlays;
     @Mock KeyManager keys;
-    @Mock CueConfig settings;
-    @InjectMocks CuePlugin plugin;
+    @Mock SmartRemindersConfig settings;
+    @InjectMocks SmartRemindersPlugin plugin;
 
-    com.cuereminders.Rule rule(String title)
+    com.smartreminders.Rule rule(String title)
     {
         return plugin.catalogue.rules.stream().filter(r -> r.title.equals(title)).findFirst().orElseThrow();
     }
@@ -124,7 +124,7 @@ public class IntegrationTest
         Tracker t=new Tracker(client,items,plugin.catalogue);
         t.area=Area.TOA;
         t.signals.combat=0;
-        com.cuereminders.Rule r=rule("Divine super combat potion");
+        com.smartreminders.Rule r=rule("Divine super combat potion");
         Options o=new Options(r);
         t.bag.weapon="osmumten's fang";
         assertFalse(t.read(r,o).present);

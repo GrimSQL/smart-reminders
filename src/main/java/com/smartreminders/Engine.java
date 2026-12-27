@@ -1,8 +1,8 @@
-package com.cuereminders;
+package com.smartreminders;
 
 import java.util.HashMap;
 import java.util.Map;
-import static com.cuereminders.Rule.*;
+import static com.smartreminders.Rule.*;
 
 final class Engine
 {

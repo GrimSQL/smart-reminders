@@ -1,0 +1,59 @@
+package com.smartreminders;
+
+final class SettingHelp
+{
+    static String explain(String name, Rule r)
+    {
+        switch (name)
+        {
+            case "Smart Reminders": return "Pick a category and search by name. A + marks enabled rules. Changes save automatically. Pause affects all rules. Reset alerts clears tracking without changing your settings.";
+            case "Stack rows": return "Show 1 to 12 rows at once. Higher priorities appear first. Extra pages rotate every six game ticks. Hold Alt to drag the stack.";
+            case "Check other plugins": return "Choose Possible duplicates to see which known plugins may also alert you. Review their settings before turning anything off. This check never changes another plugin.";
+            case "Enabled": return "Turn this rule on or off. All selected conditions must be met." +
+                (r.group.equals("Random events") ? " Each visitor starts off. Only visitors targeting you count." : "");
+            case "Use % boost remaining": return "Compare the remaining boost to the highest observed boost. Changing units resets the threshold to 0.";
+            case "Remaining %": return "With a peak boost of +10, a limit of 30 alerts at +3 or less. Set 0 to wait until the boost runs out.";
+            case "Level (0 = base)": return "Use 0 for your normal skill level, or enter an absolute level up to " + r.max + ". For example, 95 alerts at level 95 or lower.";
+            case "At or above":
+            case "At or below": return "Alert at this value or " + (r.type == Rule.Type.HIGH ? "higher" : "lower") +
+                ". Range 0 to " + r.max + ". Default " + r.threshold + "." +
+                (r.type == Rule.Type.CHARGES ? " Uses the last reported count. Use Check on the item to refresh it." : "");
+            case "Warn early (s)": return "Set 10 for a warning in the final ten seconds and another at expiry. Set 0 for expiry only.";
+            case "Only in combat": return "Require recent combat, such as a hit or Hitpoints XP. Idle timeout sets how long that evidence counts.";
+            case "Hide when idle": return "Hide the alert after a period without movement, animation, actions, XP or combat. The effect timer continues to run.";
+            case "Idle timeout (s)": return "How long recent activity counts for this rule. Match activity, Only in combat and Hide when idle use this window. For example, 30 keeps a match for 30 seconds after the last signal.";
+            case "Hide at bank": return "Suppress this reminder while the bank is open. The rule is checked again after you close it.";
+            case "Require item": return "Only track this rule while you carry the matching item. For stock alerts at zero, turn this off so the last item can leave your inventory.";
+            case "Last dose notice": return "Allow a brief expiry alert after using your last dose, even with Require item on. It lasts up to six seconds.";
+            case "Check key runes": return "Check selected runes for this spell. Other requirements may still prevent casting.";
+            case "Require previous use": return r.type == Rule.Type.STOCK ?
+                "Wait until you have carried some of this supply before warning about low stock." :
+                "Wait for evidence of use or an active effect. This avoids prompting for a boost you have not started.";
+            case "Show in stack": return "Add a row to the on-screen stack. Turn this off for a sound or chat alert alone.";
+            case "Show icon": return "Show an item image beside the alert when available. Otherwise the bell is used.";
+            case "Show seconds": return "Show seconds remaining during the early warning. Turn off to display Soon.";
+            case "Show timer while active": return "Display a quiet countdown before the warning. It does not send an extra notification.";
+            case "Highlight item": return "Highlight the matching item in your inventory when one is available.";
+            case "Flash screen once": return "Briefly flash the screen when this alert fires.";
+            case "RuneLite notification": return "Use RuneLite's notification settings. Its sound can play alongside Custom WAV. Choose one sound source to avoid duplicates.";
+            case "Chat message": return "Print the reminder locally in your game chat. Other players cannot see it.";
+            case "Priority (5 high)": return "Order simultaneous alerts from 5 to 1. Give urgent reminders a higher number to put them on the first page.";
+            case "Repeat (s)": return "Send again at this interval while the alert is active. Set 0 for one notification per phase. Show for must be longer than the interval or 0.";
+            case "Show for (s)": return "Set 0 to keep the alert until resolved. A positive duration also stops repeats once that time has passed.";
+            case "Custom WAV": return "Play a local sound for this rule. Simultaneous sounds queue in order. Use Test sound to check the file and volume.";
+            case ".runelite/notifications/": return "Put a PCM WAV in this folder under the active client's home. Enter just the filename, for example prayer.wav. Maximum 5 seconds and 4 MB.";
+            case "Volume (%)": return "Adjust this WAV only. Some audio mixers do not support volume changes.";
+            case "Custom text": return "Replace the rule title with your own wording. Leave blank for the original title. Choose Custom below to edit colours, font size and opacity.";
+            case "Font size": return "Choose a size from 11 to 22 for this rule. Use Preview stack in game to check longer titles.";
+            case "Opacity": return "Higher values hide more of the game behind the row. Use 255 for a solid background.";
+            case "Match thieving": return "Require a recent pickpocket, theft action or Thieving XP. With a 30 second timeout, Shadow veil hides after 30 seconds away from thieving.";
+            case "Match skill": return "Require recent XP in the relevant skill. Idle timeout controls how long the match lasts.";
+            case "Match running": return "Require recent running within the idle timeout.";
+            case "Match combat": return "Require combat within the idle timeout. Turn this and Only in combat off to allow reminders between fights.";
+            case "Match melee":
+            case "Match ranged":
+            case "Match magic": return "Require recent combat. The last detected style takes priority for five ticks, then your weapon is used. An unknown style still allows a reminder.";
+            default: return "Adjust " + name + " for the selected reminder.";
+        }
+    }
+}

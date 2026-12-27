@@ -1,12 +1,12 @@
-package com.cuereminders;
+package com.smartreminders;
 
 import java.util.*;
 import net.runelite.api.Skill;
 import static net.runelite.api.gameval.VarbitID.*;
 import static net.runelite.api.gameval.NpcID.*;
-import static com.cuereminders.Rule.*;
-import static com.cuereminders.Rule.Activity.*;
-import static com.cuereminders.Rule.Type.*;
+import static com.smartreminders.Rule.*;
+import static com.smartreminders.Rule.Activity.*;
+import static com.smartreminders.Rule.Type.*;
 
 final class Catalogue
 {

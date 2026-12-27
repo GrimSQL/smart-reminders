@@ -1,5 +1,5 @@
 <!-- impeccable:product-schema 1 -->
-# Cue Reminders
+# Smart Reminders
 ## Platform
 RuneLite desktop, Java 11, Swing sidebar and draggable overlay.
 ## Audience

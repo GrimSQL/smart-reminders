@@ -1,4 +1,4 @@
-# Cue rule index
+# Smart Reminders rule index
 
 345 independent rules. All random events start off.
 

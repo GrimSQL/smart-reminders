@@ -1,4 +1,4 @@
-package com.cuereminders;
+package com.smartreminders;
 
 import com.google.inject.Provides;
 import java.awt.image.BufferedImage;
@@ -19,12 +19,18 @@ import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.util.*;
-import static com.cuereminders.Engine.*;
-import static com.cuereminders.Rule.Options;
+import static com.smartreminders.Engine.*;
+import static com.smartreminders.Rule.Options;
 
-@PluginDescriptor(name="Cue Reminders", description="Activity-aware potion, skill, gear and random event reminders. Open the bell to configure.",
-    tags={"alerts","potions","slayer","timers","charges","goading","divine"})
-public class CuePlugin extends Plugin
+@PluginDescriptor(name="Smart Reminders", description="Alerts for potions, gear charges, skills and random events with custom sounds. Open the bell to configure.",
+    tags={
+        "alerts","notifications","buffs","boosts","timers","cooldowns","potions","divine","super",
+        "combat","magic","ranging","prayer","regeneration","goading","surge","stamina","antifire",
+        "venom","poison","imbued","saturated","heart","thralls","vengeance","death","charge",
+        "shadow","veil","mark","darkness","slayer","cannon","ammo","skilling","thieving",
+        "gear","equipment","charges","blood","fury","raids","toa","cox","nmz",
+        "random","events","genie","sounds","wav","custom","overlay","inventory"})
+public class SmartRemindersPlugin extends Plugin
 {
     @Inject Client client;
     @Inject private ItemManager items;
@@ -33,7 +39,7 @@ public class CuePlugin extends Plugin
     @Inject private ConfigManager config;
     @Inject private PluginManager plugins;
     @Inject private KeyManager keys;
-    @Inject private CueConfig settings;
+    @Inject private SmartRemindersConfig settings;
     @Inject private Notifier notifier;
     final Catalogue catalogue = new Catalogue();
     Preferences prefs;
@@ -41,10 +47,10 @@ public class CuePlugin extends Plugin
     AudioQueue audio;
     Tracker tracker;
     private NavigationButton button;
-    private CueOverlay stack;
-    private CueOverlay.Items outlines;
-    private CueOverlay.Flash flash;
-    private CuePanel panel;
+    private SmartRemindersOverlay stack;
+    private SmartRemindersOverlay.Items outlines;
+    private SmartRemindersOverlay.Flash flash;
+    private SmartRemindersPanel panel;
     private BufferedImage bell;
     volatile List<Alert> visible = List.of(), highlights = List.of();
     volatile boolean paused, resetRequested;
@@ -59,7 +65,7 @@ public class CuePlugin extends Plugin
         @Override public void hotkeyPressed() { toggle(); }
     };
 
-    @Provides CueConfig provideConfig(ConfigManager manager) { return manager.getConfig(CueConfig.class); }
+    @Provides SmartRemindersConfig provideConfig(ConfigManager manager) { return manager.getConfig(SmartRemindersConfig.class); }
 
     @Override protected void startUp()
     {
@@ -67,14 +73,14 @@ public class CuePlugin extends Plugin
         tracker = new Tracker(client, items, catalogue);
         audio = new AudioQueue();
         overlap = new Overlap(config,plugins,catalogue,prefs);
-        bell = ImageUtil.loadImageResource(CuePlugin.class, "icon.png");
-        panel = new CuePanel(this);
-        button = NavigationButton.builder().tooltip("Cue Reminders").priority(6).panel(panel)
+        bell = ImageUtil.loadImageResource(SmartRemindersPlugin.class, "icon.png");
+        panel = new SmartRemindersPanel(this);
+        button = NavigationButton.builder().tooltip("Smart Reminders").priority(6).panel(panel)
             .icon(ImageUtil.resizeImage(bell, 20,20)).build();
         toolbar.addNavigation(button);
-        stack = new CueOverlay(this, id -> id > 0 ? items.getImage(id) : bell);
-        outlines = new CueOverlay.Items(this);
-        flash = new CueOverlay.Flash(this);
+        stack = new SmartRemindersOverlay(this, id -> id > 0 ? items.getImage(id) : bell);
+        outlines = new SmartRemindersOverlay.Items(this);
+        flash = new SmartRemindersOverlay.Flash(this);
         overlays.add(stack);
         overlays.add(outlines);
         overlays.add(flash);

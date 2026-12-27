@@ -1,4 +1,4 @@
-# Cue Reminders
+# Smart Reminders
 
 An independent RuneLite plugin by GrimSQL. Open the gold bell in the sidebar to find a rule by activity or name. The ordinary plugin settings contain the pause shortcut.
 
@@ -9,6 +9,10 @@ An independent RuneLite plugin by GrimSQL. Open the gold bell in the sidebar to 
 The first build is for playtesting. No Plugin Hub release has been submitted. For Windows with JDK 21, run `.\gradlew.bat clean test jar`, then `.\gradlew.bat run`. On other platforms use `./gradlew`. The development client has a separate home under `test-profile`. Do not copy credentials or profile files into the repository. The plain plugin jar cannot be installed by dropping it into a normal RuneLite plugins folder.
 
 ## Using the sidebar
+
+Click a **?** to expand a setting's help. Click it again to close it. Thresholds show the default and range for the selected rule.
+
+![Sidebar help](docs/help.png)
 
 * Search by item or activity. A stock entry monitors remaining doses. A timer entry monitors the effect. A boost entry monitors a skill after an observed use. See the [complete rule list](docs/rules.md) for individual defaults.
 * Each rule supports a banner, custom text, chat, RuneLite notification, WAV, a single screen flash and item highlighting where an item is known. Sound and flashes start off. A RuneLite notification can also play the global notification sound.
@@ -36,4 +40,4 @@ For boosted skills an absolute threshold triggers at or below the selected level
 
 The build targets Java 11 bytecode. Tests exercise sampled game state with mocks, plugin lifecycle, notification deduplication, category defaults, inventory and sidebar rendering. They do not connect to a player session. To regenerate the rule index and screenshots run the tests and copy the files from build/screens to docs.
 
-Consulted [RuneLite](https://github.com/runelite/runelite/tree/188cf9ea33a66a2e47582f8c0ff746c28b57e7a9/runelite-client/src/main/java/net/runelite/client/plugins) for game variables, timings, notification keys and visitor IDs. The original [All-in-One Reminders](https://github.com/Ratbag24/Heart-reminder) inspired the use case. [Weapon Charges](https://github.com/geheur/weapon-charges) provides examples of the messages the game sends. Cue has its own engine, UI and configuration.
+Consulted [RuneLite](https://github.com/runelite/runelite/tree/188cf9ea33a66a2e47582f8c0ff746c28b57e7a9/runelite-client/src/main/java/net/runelite/client/plugins) for game variables, timings, notification keys and visitor IDs. The original [All-in-One Reminders](https://github.com/Ratbag24/Heart-reminder) inspired the use case. [Weapon Charges](https://github.com/geheur/weapon-charges) provides examples of the messages the game sends. Smart Reminders has its own engine, UI and configuration.

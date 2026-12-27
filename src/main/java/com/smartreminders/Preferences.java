@@ -1,14 +1,14 @@
-package com.cuereminders;
+package com.smartreminders;
 
 import com.google.gson.Gson;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import net.runelite.client.config.ConfigManager;
-import static com.cuereminders.Rule.*;
+import static com.smartreminders.Rule.*;
 
 final class Preferences
 {
-    static final String GROUP = "cuereminders";
+    static final String GROUP = "smartreminders";
     private final ConfigManager config;
     private final Gson gson = new Gson();
     private final Map<String, Options> cache = new ConcurrentHashMap<>();

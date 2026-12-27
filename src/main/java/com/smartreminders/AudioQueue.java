@@ -1,4 +1,4 @@
-package com.cuereminders;
+package com.smartreminders;
 
 import java.io.*;
 import java.nio.file.*;
@@ -11,7 +11,7 @@ final class AudioQueue implements AutoCloseable
 {
     private final ThreadPoolExecutor worker = new ThreadPoolExecutor(1, 1, 5, TimeUnit.SECONDS,
         new ArrayBlockingQueue<>(8), r -> {
-            Thread t = new Thread(r, "Cue sounds");
+            Thread t = new Thread(r, "Smart Reminders sounds");
             t.setDaemon(true);
             return t;
         }, new ThreadPoolExecutor.DiscardOldestPolicy());

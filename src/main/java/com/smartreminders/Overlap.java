@@ -1,4 +1,4 @@
-package com.cuereminders;
+package com.smartreminders;
 
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.config.Notification;

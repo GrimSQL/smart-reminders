@@ -1,4 +1,4 @@
-package com.cuereminders;
+package com.smartreminders;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -8,14 +8,14 @@ import java.util.function.IntFunction;
 import net.runelite.api.widgets.WidgetItem;
 import net.runelite.client.ui.overlay.*;
 import net.runelite.client.ui.ColorScheme;
-import static com.cuereminders.Engine.Alert;
-import static com.cuereminders.Rule.*;
+import static com.smartreminders.Engine.Alert;
+import static com.smartreminders.Rule.*;
 
-final class CueOverlay extends Overlay
+final class SmartRemindersOverlay extends Overlay
 {
-    private final CuePlugin plugin;
+    private final SmartRemindersPlugin plugin;
     private final IntFunction<BufferedImage> image;
-    CueOverlay(CuePlugin plugin, IntFunction<BufferedImage> image)
+    SmartRemindersOverlay(SmartRemindersPlugin plugin, IntFunction<BufferedImage> image)
     {
         super(plugin);
         this.plugin = plugin;
@@ -103,8 +103,8 @@ final class CueOverlay extends Overlay
 
     static final class Items extends WidgetItemOverlay
     {
-        private final CuePlugin plugin;
-        Items(CuePlugin plugin)
+        private final SmartRemindersPlugin plugin;
+        Items(SmartRemindersPlugin plugin)
         {
             this.plugin = plugin;
             showOnInventory();
@@ -126,8 +126,8 @@ final class CueOverlay extends Overlay
 
     static final class Flash extends Overlay
     {
-        private final CuePlugin plugin;
-        Flash(CuePlugin plugin)
+        private final SmartRemindersPlugin plugin;
+        Flash(SmartRemindersPlugin plugin)
         {
             this.plugin = plugin;
             setPosition(OverlayPosition.DYNAMIC);
