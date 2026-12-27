@@ -55,6 +55,8 @@ public class SmartRemindersPlugin extends Plugin
     private SmartRemindersOverlay.Items outlines;
     private SmartRemindersOverlay.Flash flash;
     private SmartRemindersPanel panel;
+    private PotionParty party;
+    volatile boolean dancing;
     private BufferedImage bell;
     volatile List<Alert> visible = List.of(), highlights = List.of();
     volatile boolean paused, resetRequested;
@@ -86,6 +88,8 @@ public class SmartRemindersPlugin extends Plugin
         stack = new SmartRemindersOverlay(this, id -> id > 0 ? items.getImage(id) : bell);
         outlines = new SmartRemindersOverlay.Items(this);
         flash = new SmartRemindersOverlay.Flash(this);
+        party = new PotionParty(this);
+        overlays.add(party);
         overlays.add(stack);
         mouse.registerMouseListener(stack.clicks);
         overlays.add(outlines);
@@ -98,6 +102,7 @@ public class SmartRemindersPlugin extends Plugin
     {
         toolbar.removeNavigation(button);
         mouse.unregisterMouseListener(stack.clicks);
+        overlays.remove(party);
         overlays.remove(stack);
         overlays.remove(outlines);
         overlays.remove(flash);
@@ -109,7 +114,7 @@ public class SmartRemindersPlugin extends Plugin
     private void clear()
     {
         tracker.reset();
-        visible = highlights = List.of();
+        dancing = false; visible = highlights = List.of();
         example = preview = null;
         rotation = page = 0;
         effect = null;
@@ -123,7 +128,7 @@ public class SmartRemindersPlugin extends Plugin
         paused = !paused;
         if (paused)
         {
-            visible = highlights = List.of();
+            dancing = false; visible = highlights = List.of();
             audio.clear();
             effect = null;
         }
@@ -157,7 +162,7 @@ public class SmartRemindersPlugin extends Plugin
         switch (e.getGameState())
         {
             case LOGIN_SCREEN: case HOPPING: case CONNECTION_LOST: case LOGGING_IN: clear(); break;
-            case LOADING: visible = highlights = List.of(); audio.clear(); break;
+            case LOADING: dancing = false; visible = highlights = List.of(); audio.clear(); break;
             default: break;
         }
     }
@@ -230,7 +235,7 @@ public class SmartRemindersPlugin extends Plugin
         if (client.getGameState() != GameState.LOGGED_IN || client.getLocalPlayer() == null
             || client.getItemContainer(InventoryID.INV) == null)
         {
-            visible = highlights = List.of();
+            dancing = false; visible = highlights = List.of();
             return;
         }
         Rule.Area before = tracker.area;
@@ -244,6 +249,8 @@ public class SmartRemindersPlugin extends Plugin
             else tracker.engine.dismiss(clicked);
         }
         if (paused) return;
+        boolean partyEnabled = prefs.get(Rule.GLOBAL).potionParty;
+        boolean dance = false;
         List<Alert> alerts = new ArrayList<>(), banners = new ArrayList<>(), marks = new ArrayList<>();
         for (Rule r : catalogue.rules)
         {
@@ -265,7 +272,11 @@ public class SmartRemindersPlugin extends Plugin
                 if (!status.equals(divineStatus)) LOG.info("Divine combat {}",status);
                 divineStatus = status;
             }
-            if (a != null) alerts.add(a);
+            if (a != null)
+            {
+                alerts.add(a);
+                if (partyEnabled && PotionParty.due(a,input)) dance = true;
+            }
         }
         alerts.sort(Comparator.comparingInt((Alert a) -> -a.options.priority).thenComparingInt(a -> a.start));
         for (Alert a : alerts)
@@ -283,12 +294,14 @@ public class SmartRemindersPlugin extends Plugin
         }
         if (example != null && tracker.tick < previewEnd)
         {
+            if (partyEnabled && (example == Rule.GLOBAL || PotionParty.potion(example))) dance = true;
             Options o = prefs.get(example);
             banners.add(0, new Alert(example,o,o.message.isEmpty() ? example.title : o.message,
                 "Preview",tracker.bag.ids.getOrDefault(example.item,example.icon),tracker.tick,false));
         }
         if (banners.size() <= prefs.rows || visible.size() != banners.size()) rotation = page = 0;
         else if (++rotation >= 6) { rotation = 0; page++; }
+        dancing = dance;
         visible = banners;
         highlights = marks;
     }

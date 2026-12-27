@@ -51,7 +51,7 @@ final class Rule
     static final class Options
     {
         boolean enabled, banner = true, desktop, chat, highlight, sound, flash, lastDose;
-        boolean pulse = true, suppressFlash;
+        boolean pulse = true, suppressFlash, potionParty;
         int flashRgb = 0xffaa33, flashStrength = 30, flashMillis = 900, flashWidth = 6;
         SmartRemindersConfig.FlashStyle flashStyle = SmartRemindersConfig.FlashStyle.BORDER;
         boolean showActive, idleHide, percentage, runes, inventory, previous, match = true, bank = true, combat, icon = true, countdown = true;

@@ -12,6 +12,8 @@ The first build is for playtesting. No Plugin Hub release has been submitted. Fo
 
 Open **Global defaults** to share conditions, delivery, sound and appearance. Only fields you change override the built-in settings. Individual edits take priority for that field. Choose the inherited value again to follow future global changes. Rule thresholds, text and enabled status stay local. Restore rule defaults clears individual edits for one reminder. Restore global defaults removes shared changes and keeps individual edits. Preview stack shows a sample for about six seconds with the configured flash and no sound or chat.
 
+**Global defaults > Delivery > Potion party** adds a dancing bottle next to your character when a carried potion is due. It starts off. Use Preview stack in Global defaults to see it. Early warnings, passive timers and low supplies do not trigger it.
+
 ![Shared settings](docs/global.png)
 
 Hover over a label to see its help. Type directly over the selected name or open the arrow to browse alphabetically. Use the arrow keys and Enter to choose. The dropdown shows On or Off per reminder. Set Dropdown rows to 4 through 16 in RuneLite settings.

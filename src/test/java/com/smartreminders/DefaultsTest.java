@@ -73,6 +73,39 @@ public class DefaultsTest
         assertEquals(8,count);
     }
 
+    @Test public void partyOnlyWhenDrinkIsDue() throws Exception
+    {
+        Preferences prefs = new Preferences(null);
+        assertFalse(prefs.get(GLOBAL).potionParty);
+        Options g = prefs.copy(GLOBAL);
+        g.potionParty = true;
+        prefs.save(GLOBAL,g);
+        assertTrue(prefs.get(GLOBAL).potionParty);
+        Rule r = rule("Divine super combat potion");
+        Engine.Input input = new Engine.Input();
+        input.present = true;
+        Options o = prefs.get(r);
+        Engine.Alert alert = new Engine.Alert(r,o,"","",0,1,true);
+        input.value = 2;
+        assertFalse(PotionParty.due(alert,input));
+        input.value = 0;
+        assertTrue(PotionParty.due(alert,input));
+        input.present = false;
+        assertFalse(PotionParty.due(alert,input));
+        assertTrue(PotionParty.potion(rule("Magic potion")));
+        assertFalse(PotionParty.potion(rule("Summer pie")));
+        assertFalse(PotionParty.potion(rule("Cannon low")));
+        assertFalse(PotionParty.potion(rule("Prayer")));
+        for (Rule item : catalogue.rules)
+            if (item.type == Type.STOCK) assertFalse(PotionParty.potion(item));
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(300,68,2);
+        java.awt.Graphics2D graphics = image.createGraphics();
+        for (int i=0;i<5;i++) graphics.drawImage(PotionParty.frame(i*3),i*60,0,null);
+        graphics.dispose();
+        Files.createDirectories(Path.of("build/screens"));
+        javax.imageio.ImageIO.write(image,"png",new java.io.File("build/screens/party.png"));
+    }
+
     @Test public void searchIndex() throws Exception
     {
         List<String> missing = new ArrayList<>();
