@@ -1,0 +1,67 @@
+package com.cuereminders;
+
+import java.util.Locale;
+import net.runelite.api.Skill;
+
+final class Rule
+{
+    enum Type { TIMER, LOW, HIGH, BOOST, CHARGES, STOCK, EVENT }
+    enum Activity { ANY, COMBAT, MELEE, MAGIC, RANGED, THIEVING, RUNNING, SKILL }
+    enum Area { ANY, TOA, COX, NMZ, OUTSIDE }
+    enum Style { DEFAULT, COMPACT, PARCHMENT, BOLD, CUSTOM }
+
+    final String id, group, title;
+    final Type type;
+    final int max, threshold;
+    String item = "", action = "";
+    int bit, scale, cooldown, book = -1, icon;
+    Skill skill;
+    Activity activity = Activity.ANY;
+    Area area = Area.ANY;
+    boolean enabled, ready;
+
+    Rule(String group, String title, Type type, int threshold, int max)
+    {
+        this.group = group;
+        this.title = title;
+        this.type = type;
+        this.threshold = threshold;
+        this.max = max;
+        id = (group + "_" + title.replace("+"," plus")).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+","_");
+    }
+
+    Rule item(String name) { item = name.toLowerCase(Locale.ROOT); return this; }
+    Rule icon(int id) { icon = id; return this; }
+    Rule when(Activity a) { activity = a; return this; }
+    Rule in(Area a) { area = a; return this; }
+    Rule on() { enabled = true; return this; }
+    Rule ready() { ready = true; return this; }
+    Rule spell(int b, int cd) { book = b; cooldown = cd; return this; }
+    Rule stat(Skill s) { skill = s; return this; }
+    Rule action(String text) { action = text; return this; }
+
+    static final class Options
+    {
+        boolean enabled, banner = true, desktop, chat, highlight, sound, flash, lastDose;
+        boolean showActive, idleHide, percentage, runes, inventory, previous, match = true, bank = true, combat, icon = true, countdown = true;
+        int limit, idle, warn, repeat, duration, volume = 75, priority = 2, colour = 0x54dbc1;
+        int background = 0x1e1e1e, foreground = 0xffffff, size = 14, opacity = 255;
+        String file = "", message = "";
+        Style style = Style.DEFAULT;
+
+        Options(Rule r)
+        {
+            enabled = r.enabled;
+            inventory = !r.item.isEmpty() && r.type != Type.STOCK;
+            previous = r.type == Type.TIMER || r.type == Type.BOOST || r.type == Type.STOCK;
+            limit = r.threshold;
+            idle = r.activity == Activity.THIEVING ? 30 : r.activity == Activity.SKILL ? 60 : 15;
+            duration = r.ready || r.type == Type.EVENT ? 8 : 0;
+            if (r.title.equals("Cannon despawn")) warn = 60;
+            if (r.group.equals("Status") || r.group.equals("Cooldowns")) duration = 8;
+            if (r.area == Area.NMZ && r.type == Type.TIMER) warn = 10;
+            if (r.title.equals("Cannon empty") || r.title.equals("Repair cannon")) duration = 0;
+            if (r.type == Type.LOW || r.type == Type.CHARGES) colour = 0xffb858;
+        }
+    }
+}

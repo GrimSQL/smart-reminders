@@ -1,0 +1,245 @@
+package com.cuereminders;
+
+import com.google.inject.Provides;
+import java.awt.image.BufferedImage;
+import java.util.*;
+import javax.inject.Inject;
+import javax.swing.SwingUtilities;
+import net.runelite.api.*;
+import net.runelite.api.events.*;
+import net.runelite.api.gameval.InventoryID;
+import net.runelite.client.Notifier;
+import net.runelite.client.config.ConfigManager;
+import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.ProfileChanged;
+import net.runelite.client.game.ItemManager;
+import net.runelite.client.input.KeyManager;
+import net.runelite.client.plugins.*;
+import net.runelite.client.ui.ClientToolbar;
+import net.runelite.client.ui.NavigationButton;
+import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.client.util.*;
+import static com.cuereminders.Engine.*;
+import static com.cuereminders.Rule.Options;
+
+@PluginDescriptor(name="Cue Reminders", description="Activity-aware potion, skill, gear and random event reminders. Open the bell to configure.",
+    tags={"alerts","potions","slayer","timers","charges","goading","divine"})
+public class CuePlugin extends Plugin
+{
+    @Inject Client client;
+    @Inject private ItemManager items;
+    @Inject private ClientToolbar toolbar;
+    @Inject private OverlayManager overlays;
+    @Inject private ConfigManager config;
+    @Inject private PluginManager plugins;
+    @Inject private KeyManager keys;
+    @Inject private CueConfig settings;
+    @Inject private Notifier notifier;
+    final Catalogue catalogue = new Catalogue();
+    Preferences prefs;
+    Overlap overlap;
+    AudioQueue audio;
+    Tracker tracker;
+    private NavigationButton button;
+    private CueOverlay stack;
+    private CueOverlay.Items outlines;
+    private CueOverlay.Flash flash;
+    private CuePanel panel;
+    private BufferedImage bell;
+    volatile List<Alert> visible = List.of(), highlights = List.of();
+    volatile boolean paused, resetRequested;
+    volatile Rule preview;
+    private Rule example;
+    private int previewEnd, rotation;
+    int page, flashColour;
+    long flashUntil;
+
+    private final HotkeyListener pause = new HotkeyListener(() -> settings.pauseKey())
+    {
+        @Override public void hotkeyPressed() { toggle(); }
+    };
+
+    @Provides CueConfig provideConfig(ConfigManager manager) { return manager.getConfig(CueConfig.class); }
+
+    @Override protected void startUp()
+    {
+        prefs = new Preferences(config);
+        tracker = new Tracker(client, items, catalogue);
+        audio = new AudioQueue();
+        overlap = new Overlap(config,plugins,catalogue,prefs);
+        bell = ImageUtil.loadImageResource(CuePlugin.class, "icon.png");
+        panel = new CuePanel(this);
+        button = NavigationButton.builder().tooltip("Cue Reminders").priority(6).panel(panel)
+            .icon(ImageUtil.resizeImage(bell, 20,20)).build();
+        toolbar.addNavigation(button);
+        stack = new CueOverlay(this, id -> id > 0 ? items.getImage(id) : bell);
+        outlines = new CueOverlay.Items(this);
+        flash = new CueOverlay.Flash(this);
+        overlays.add(stack);
+        overlays.add(outlines);
+        overlays.add(flash);
+        keys.registerKeyListener(pause);
+        paused = false;
+    }
+
+    @Override protected void shutDown()
+    {
+        toolbar.removeNavigation(button);
+        overlays.remove(stack);
+        overlays.remove(outlines);
+        overlays.remove(flash);
+        keys.unregisterKeyListener(pause);
+        audio.close();
+        clear();
+    }
+
+    private void clear()
+    {
+        tracker.reset();
+        visible = highlights = List.of();
+        example = preview = null;
+        rotation = page = 0;
+        flashUntil = 0;
+        audio.clear();
+    }
+
+    void toggle()
+    {
+        paused = !paused;
+        if (paused)
+        {
+            visible = highlights = List.of();
+            audio.clear();
+        }
+        SwingUtilities.invokeLater(panel::syncPause);
+    }
+
+    @Subscribe public void onProfileChanged(ProfileChanged e)
+    {
+        prefs.reload();
+        resetRequested = true;
+        SwingUtilities.invokeLater(panel::reload);
+    }
+
+    @Subscribe public void onGameStateChanged(GameStateChanged e)
+    {
+        switch (e.getGameState())
+        {
+            case LOGIN_SCREEN: case HOPPING: case CONNECTION_LOST: case LOGGING_IN: clear(); break;
+            case LOADING: visible = highlights = List.of(); audio.clear(); break;
+            default: break;
+        }
+    }
+
+    @Subscribe public void onActorDeath(ActorDeath e)
+    {
+        if (e.getActor() == client.getLocalPlayer()) clear();
+    }
+
+    @Subscribe public void onStatChanged(StatChanged e) { tracker.xp(e.getSkill(),e.getXp()); }
+
+    @Subscribe public void onHitsplatApplied(HitsplatApplied e)
+    {
+        Player p = client.getLocalPlayer();
+        if (p == null) return;
+        if ((e.getActor() instanceof NPC && e.getHitsplat().isMine())
+            || (e.getActor() == p && (p.getInteracting() instanceof NPC || p.getHealthRatio() >= 0)
+                && tracker.tick - tracker.signals.theft > 2))
+            tracker.signals.combat = tracker.tick;
+    }
+
+    @Subscribe public void onMenuOptionClicked(MenuOptionClicked e)
+    {
+        String option = Text.removeTags(e.getMenuOption()).toLowerCase(Locale.ROOT);
+        String name = e.getItemId() > 0 ? items.getItemComposition(e.getItemId()).getName() : Text.removeTags(e.getMenuTarget());
+        tracker.action(option, Inventory.key(name,e.getItemId()));
+    }
+
+    @Subscribe public void onChatMessage(ChatMessage e)
+    {
+        if (e.getType() != ChatMessageType.GAMEMESSAGE && e.getType() != ChatMessageType.SPAM) return;
+        tracker.signals.message(Text.removeTags(e.getMessage()),tracker.tick,client.getRealSkillLevel(Skill.MAGIC),tracker.bag,catalogue.rules);
+    }
+
+    @Subscribe public void onGraphicChanged(GraphicChanged e)
+    {
+        if (e.getActor() == client.getLocalPlayer()) tracker.signals.effects(e.getActor(),tracker.tick);
+    }
+
+    @Subscribe public void onInteractingChanged(InteractingChanged e)
+    {
+        if (!(e.getSource() instanceof NPC)) return;
+        NPC npc = (NPC)e.getSource();
+        Rule event = catalogue.random.get(npc.getId());
+        Player p = client.getLocalPlayer();
+        if (event == null || p == null) return;
+        if (e.getTarget() == p && p.getInteracting() != npc) tracker.visitors.put(event,npc);
+        else if (e.getTarget() != null && e.getTarget() != p) tracker.visitors.remove(event,npc);
+    }
+
+    @Subscribe public void onNpcDespawned(NpcDespawned e)
+    {
+        tracker.visitors.remove(catalogue.random.get(e.getNpc().getId()),e.getNpc());
+    }
+
+    private void deliver(Alert a)
+    {
+        Options o = a.options;
+        String text = a.text + (a.detail.isEmpty() ? "" : " (" + a.detail + ")");
+        if (o.desktop) notifier.notify(text);
+        if (o.chat) client.addChatMessage(ChatMessageType.CONSOLE, "", Text.escapeJagex(text), null);
+        if (o.sound) audio.play(o.file,o.volume,msg -> { if (!msg.equals("Sound played")) panel.feedback(msg); });
+        if (o.flash && System.nanoTime() >= flashUntil)
+        {
+            flashColour = o.colour;
+            flashUntil = System.nanoTime() + 350000000L;
+        }
+    }
+
+    @Subscribe public void onGameTick(GameTick e)
+    {
+        if (resetRequested) { clear(); resetRequested = false; }
+        if (client.getGameState() != GameState.LOGGED_IN || client.getLocalPlayer() == null
+            || client.getItemContainer(InventoryID.INV) == null)
+        {
+            visible = highlights = List.of();
+            return;
+        }
+        Rule.Area before = tracker.area;
+        tracker.sample();
+        if (before != tracker.area || tracker.banking) audio.clear();
+        if (before != tracker.area) { preview = example = null; flashUntil = 0; }
+        if (paused) return;
+        List<Alert> alerts = new ArrayList<>(), banners = new ArrayList<>(), marks = new ArrayList<>();
+        for (Rule r : catalogue.rules)
+        {
+            Options o = prefs.get(r);
+            if (!o.enabled) { tracker.engine.forget(r); continue; }
+            Alert a = tracker.engine.update(r,o,tracker.read(r,o),tracker.tick);
+            if (a != null) alerts.add(a);
+        }
+        alerts.sort(Comparator.comparingInt((Alert a) -> -a.options.priority).thenComparingInt(a -> a.start));
+        for (Alert a : alerts)
+        {
+            if (a.options.banner) banners.add(a);
+            if (a.options.highlight && !a.passive) marks.add(a);
+            if (a.notify) deliver(a);
+        }
+        if (preview != null)
+        {
+            example = preview;
+            preview = null;
+            previewEnd = tracker.tick + 10;
+        }
+        if (example != null && tracker.tick < previewEnd)
+        {
+            Options o = prefs.get(example);
+            banners.add(0, new Alert(example,o,o.message.isEmpty() ? example.title : o.message,
+                "Preview",tracker.bag.ids.getOrDefault(example.item,example.icon),tracker.tick,false));
+        }
+        if (banners.size() <= prefs.rows || visible.size() != banners.size()) rotation = page = 0;
+        else if (++rotation >= 6) { rotation = 0; page++; }
+        visible = banners;
+        highlights = marks;
+    }
+}

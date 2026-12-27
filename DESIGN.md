@@ -1,0 +1,2 @@
+# Cue
+Use RuneLite DARK_GRAY_COLOR (#282828) on the sidebar and DARKER_GRAY_COLOR (#1e1e1e) on reminder rows and input surfaces. Custom background is opt-in. Follow the RuneLite sidebar and use its control colours and fonts. A gold bell with a teal clapper identifies Cue. One searchable rule editor, no separate windows for navigation. Stable rows share a leading icon column and right aligned values. Colour is secondary to explicit wording. Compact and larger type modes share a single stack.
