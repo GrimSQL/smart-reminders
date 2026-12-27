@@ -7,6 +7,10 @@ import javax.swing.*;
 import javax.swing.event.*;
 import net.runelite.client.ui.PluginPanel;
 import net.runelite.client.ui.ColorScheme;
+import net.runelite.client.ui.FontManager;
+import net.runelite.client.ui.DynamicGridLayout;
+import net.runelite.client.util.ImageUtil;
+import net.runelite.client.util.SwingUtil;
 import static com.cuereminders.Rule.*;
 
 final class CuePanel extends PluginPanel
@@ -16,7 +20,13 @@ final class CuePanel extends PluginPanel
     private final JTextField search = new JTextField();
     private final JComboBox<String> category = new JComboBox<>();
     private final JComboBox<Rule> rule = new JComboBox<>();
-    private final JPanel form = new JPanel(new net.runelite.client.ui.DynamicGridLayout(0, 1, 0, 3));
+    private final JPanel sections = new JPanel(new DynamicGridLayout(0,1,0,5));
+    private final Set<String> expanded = new HashSet<>(Set.of("Conditions"));
+    private JPanel form;
+    private static final ImageIcon CLOSED = new ImageIcon(ImageUtil.luminanceOffset(
+        ImageUtil.loadImageResource(CuePanel.class, "/util/arrow_right.png"), -121));
+    private static final ImageIcon OPEN = new ImageIcon(ImageUtil.rotateImage(
+        (java.awt.image.BufferedImage)CLOSED.getImage(), Math.PI/2));
     private final JButton pause = new JButton();
     private final JLabel note = new JLabel();
     private final JLabel feedback = new JLabel();
@@ -27,13 +37,18 @@ final class CuePanel extends PluginPanel
     CuePanel(CuePlugin plugin)
     {
         setBackground(ColorScheme.DARK_GRAY_COLOR);
-        form.setOpaque(false);
+        setBorder(BorderFactory.createEmptyBorder(10,10,10,10));
+        setLayout(new DynamicGridLayout(0,1,0,5));
+        sections.setOpaque(false);
         search.setBackground(ColorScheme.DARKER_GRAY_COLOR);
         category.setBackground(ColorScheme.DARKER_GRAY_COLOR);
         rule.setBackground(ColorScheme.DARKER_GRAY_COLOR);
         this.plugin = plugin;
         prefs = plugin.prefs;
-        header(this,"Cue Reminders");
+        JLabel heading = new JLabel("Cue Reminders");
+        heading.setFont(FontManager.getRunescapeBoldFont());
+        heading.setForeground(Color.WHITE);
+        add(heading);
         JPanel actions = new JPanel(new GridLayout(1,2,4,0));
         actions.setOpaque(false);
         actions.add(pause);
@@ -48,7 +63,10 @@ final class CuePanel extends PluginPanel
         category.addItem("Possible duplicates");
         plugin.catalogue.rules.stream().map(r -> r.group).distinct().forEach(category::addItem);
         add(category);
-        add(new JLabel("Search reminders"));
+        JLabel searchLabel = new JLabel("Search reminders");
+        searchLabel.setForeground(Color.WHITE);
+        searchLabel.setLabelFor(search);
+        add(searchLabel);
         add(search);
         rule.setRenderer(new DefaultListCellRenderer()
         {
@@ -56,11 +74,11 @@ final class CuePanel extends PluginPanel
             {
                 Rule r = (Rule)v;
                 return super.getListCellRendererComponent(l, r == null ? "No results" :
-                    (prefs.get(r).enabled ? "✓ " : "   ") + (r.type == Type.STOCK ? "Stock · " : "") + r.title, i, selected, focus);
+                    (i >= 0 && prefs.get(r).enabled ? "+ " : "") + (r.type == Type.STOCK ? "Stock / " : "") + r.title, i, selected, focus);
             }
         });
         add(rule);
-        add(form);
+        add(sections);
         category.addActionListener(e -> filter());
         rule.addActionListener(e -> { if (!loading) edit(); });
         search.getDocument().addDocumentListener(new DocumentListener()
@@ -119,7 +137,8 @@ final class CuePanel extends PluginPanel
 
     private void edit()
     {
-        form.removeAll();
+        sections.removeAll();
+        form = sections;
         current = (Rule)rule.getSelectedItem();
         if (current == null)
         {
@@ -130,11 +149,11 @@ final class CuePanel extends PluginPanel
         }
         Rule r = current;
         o = prefs.copy(r);
-        header(form, r.group);
+        form = section("Conditions");
         if (r.type == Type.STOCK) form.add(new JLabel("Remaining supply"));
         if (r.group.equals("Random events")) form.add(new JLabel(wrap("Only when the visitor targets you.")));
         if (r.type == Type.TIMER && r.ready) form.add(new JLabel("Cooldown ready"));
-        form.add(new JLabel(wrap(r.title)));
+        rule.setToolTipText(r.group + " / " + r.title);
         check(form,"Enabled",o.enabled,b -> o.enabled=b);
         form.add(note);
         if (r.type == Type.CHARGES)
@@ -162,7 +181,7 @@ final class CuePanel extends PluginPanel
         if (java.util.Set.of("Thrall","Death charge","Mark of Darkness","Vengeance","Magic imbue","Ward of Arceuus","Shadow veil").contains(r.title)) check(form,"Check key runes",o.runes,b -> o.runes=b);
         if (r.type == Type.TIMER || r.type == Type.BOOST || r.type == Type.STOCK)
             check(form,"Require previous use",o.previous,b -> o.previous=b);
-        header(form,"Delivery");
+        form = section("Delivery");
         check(form,"Show in stack",o.banner,b -> o.banner=b);
         check(form,"Show icon",o.icon,b -> o.icon=b);
         if (r.type == Type.TIMER && (r.scale > 0 || r.title.equals("Thrall") || r.title.equals("Liquid adrenaline")))
@@ -178,14 +197,14 @@ final class CuePanel extends PluginPanel
         number(form,"Repeat (s)",o.repeat,0,3600,n -> o.repeat=n);
         number(form,"Show for (s)",o.duration,0,3600,n -> o.duration=n);
         form.add(new JLabel(wrap("0 disables repeats or keeps the row until resolved.")));
-        header(form,"Sound");
+        form = section("Sound");
         check(form,"Custom WAV",o.sound,b -> o.sound=b);
         field(".runelite/notifications/",o.file,v -> o.file=v);
         number(form,"Volume (%)",o.volume,0,100,n -> o.volume=n);
         form.add(button("Test sound",() -> plugin.audio.play(o.file,o.volume,this::feedback)));
         feedback.setText("");
         form.add(feedback);
-        header(form,"Appearance");
+        form = section("Appearance");
         field("Custom text",o.message,v -> o.message=v);
         JComboBox<Style> styles = new JComboBox<>(Style.values());
         styles.setBackground(ColorScheme.DARKER_GRAY_COLOR);
@@ -200,8 +219,8 @@ final class CuePanel extends PluginPanel
             number(form,"Font size",o.size,11,22,n -> o.size=n);
             number(form,"Opacity",o.opacity,80,255,n -> o.opacity=n);
         }
-        form.add(button("Preview stack",() -> plugin.preview = current));
-        form.add(button("Restore rule defaults",() -> { prefs.save(current, new Options(current)); edit(); }));
+        sections.add(button("Preview stack",() -> plugin.preview = current));
+        sections.add(button("Restore rule defaults",() -> { prefs.save(current, new Options(current)); edit(); }));
         refresh();
         repaint();
     }
@@ -237,21 +256,57 @@ final class CuePanel extends PluginPanel
         return b;
     }
 
-    private static void header(JPanel p, String name)
+    private JPanel section(String name)
     {
-        JLabel title = new JLabel(name);
-        title.setBorder(BorderFactory.createEmptyBorder(8,0,3,0));
-        title.setForeground(new Color(0x71e5ce));
-        title.setFont(title.getFont().deriveFont(Font.BOLD,14f));
-        p.add(title);
+        JPanel group = new JPanel(new BorderLayout());
+        group.setOpaque(false);
+        JPanel body = new JPanel(new DynamicGridLayout(0,1,0,5));
+        body.setOpaque(false);
+        body.setBorder(BorderFactory.createEmptyBorder(6,0,6,0));
+        body.setVisible(expanded.contains(name));
+        JButton header = new JButton(name, body.isVisible() ? OPEN : CLOSED);
+        SwingUtil.removeButtonDecorations(header);
+        header.setHorizontalAlignment(SwingConstants.LEFT);
+        header.setIconTextGap(5);
+        header.setFont(FontManager.getRunescapeBoldFont());
+        header.setForeground(ColorScheme.BRAND_ORANGE);
+        header.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(0,0,1,0,ColorScheme.MEDIUM_GRAY_COLOR),
+            BorderFactory.createEmptyBorder(0,0,3,0)));
+        header.setBorderPainted(true);
+        header.addActionListener(e -> {
+            boolean open = !body.isVisible();
+            if (open) expanded.add(name); else expanded.remove(name);
+            body.setVisible(open);
+            header.setIcon(open ? OPEN : CLOSED);
+            revalidate();
+            repaint();
+        });
+        group.add(header, BorderLayout.NORTH);
+        group.add(body, BorderLayout.CENTER);
+        sections.add(group);
+        return body;
     }
 
     private void check(JPanel p, String name, boolean value, Consumer<Boolean> change)
     {
-        JCheckBox b = new JCheckBox(name,value);
+        JPanel line = new JPanel(new BorderLayout());
+        line.setOpaque(false);
+        JCheckBox b = new JCheckBox();
+        b.setSelected(value);
+        b.getAccessibleContext().setAccessibleName(name);
+        JLabel text = new JLabel(name);
+        text.setForeground(Color.WHITE);
+        text.setLabelFor(b);
+        text.addMouseListener(new java.awt.event.MouseAdapter()
+        {
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) { b.doClick(); }
+        });
+        line.add(text, BorderLayout.CENTER);
+        line.add(b, BorderLayout.EAST);
         b.setOpaque(false);
-        b.addActionListener(e -> { change.accept(b.isSelected()); if (p==form) save(); if (name.startsWith("Use %")) edit(); });
-        p.add(b);
+        b.addActionListener(e -> { change.accept(b.isSelected()); if (p!=this) save(); if (name.startsWith("Use %")) edit(); });
+        p.add(line);
     }
 
     private void number(JPanel p,String name,int value,int min,int max,IntConsumer change)
@@ -259,11 +314,12 @@ final class CuePanel extends PluginPanel
         JPanel line = new JPanel(new BorderLayout());
         line.setOpaque(false);
         JLabel label = new JLabel(name);
+        label.setForeground(Color.WHITE);
         JSpinner spin = new JSpinner(new SpinnerNumberModel(Math.min(max, Math.max(min,value)),min,max,1));
         ((JSpinner.DefaultEditor)spin.getEditor()).getTextField().setBackground(ColorScheme.DARKER_GRAY_COLOR);
-        spin.setPreferredSize(new Dimension(max > 99999 ? 105 : 82,25));
+        spin.setPreferredSize(new Dimension(max > 99999 ? 104 : 88,22));
         spin.setToolTipText(min+" to "+max);
-        spin.addChangeListener(e -> { change.accept((Integer)spin.getValue()); if (p==form) save(); });
+        spin.addChangeListener(e -> { change.accept((Integer)spin.getValue()); if (p!=this) save(); });
         line.add(label,BorderLayout.CENTER);
         line.add(spin,BorderLayout.EAST);
         p.add(line);

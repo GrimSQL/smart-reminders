@@ -20,6 +20,20 @@ public class RenderTest
         for (Component child : c.getComponents()) if (child instanceof Container) layout((Container) child);
     }
 
+    private static JButton findButton(Container parent,String name)
+    {
+        for (Component child : parent.getComponents())
+        {
+            if (child instanceof JButton && name.equals(((JButton)child).getText())) return (JButton)child;
+            if (child instanceof Container)
+            {
+                JButton result = findButton((Container)child,name);
+                if (result != null) return result;
+            }
+        }
+        return null;
+    }
+
     @Test public void render() throws Exception
     {
         BufferedImage bell = ImageIO.read(new File("icon.png"));
@@ -58,19 +72,27 @@ public class RenderTest
         SwingUtilities.invokeAndWait(() -> {
             try
             {
-                UIManager.setLookAndFeel("com.formdev.flatlaf.FlatDarkLaf");
+                assertTrue(net.runelite.client.ui.laf.RuneLiteLAF.setup());
                 CuePlugin p = new CuePlugin();
                 p.prefs=new Preferences(null);
                 p.overlap=new Overlap(null,null,p.catalogue,p.prefs);
                 CuePanel panel = new CuePanel(p);
-                panel.setSize(225,panel.getPreferredSize().height);
+                panel.setSize(242,panel.getPreferredSize().height);
                 layout(panel);
-                BufferedImage ui = new BufferedImage(225,panel.getHeight(),BufferedImage.TYPE_INT_RGB);
+                BufferedImage ui = new BufferedImage(242,panel.getHeight(),BufferedImage.TYPE_INT_RGB);
                 Graphics2D graphics=ui.createGraphics();
                 panel.printAll(graphics);
                 graphics.dispose();
                 assertEquals(0xff282828,ui.getRGB(1,1));
                 ImageIO.write(ui,"png",new File(dir,"sidebar.png"));
+                assertEquals(0xff1e1e1e,ui.getRGB(21,48));
+                int height = panel.getPreferredSize().height;
+                JButton delivery = findButton(panel,"Delivery");
+                assertEquals(0xffdc8a00,delivery.getForeground().getRGB());
+                delivery.doClick(0);
+                assertTrue(panel.getPreferredSize().height > height);
+                delivery.doClick(0);
+                assertEquals(height,panel.getPreferredSize().height);
             }
             catch(Exception e) { throw new RuntimeException(e); }
         });
