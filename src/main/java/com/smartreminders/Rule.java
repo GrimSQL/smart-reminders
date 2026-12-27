@@ -8,6 +8,8 @@ final class Rule
     enum Type { TIMER, LOW, HIGH, BOOST, CHARGES, STOCK, EVENT }
     enum Activity { ANY, COMBAT, MELEE, MAGIC, RANGED, THIEVING, RUNNING, SKILL }
     enum Area { ANY, TOA, COX, NMZ, OUTSIDE }
+    enum PartySide { Auto, Left, Right }
+    enum PartyChoice { Global, On, Off }
     enum Style { DEFAULT, COMPACT, PARCHMENT, BOLD, MINIMAL, CUSTOM }
     static final Rule GLOBAL = new Rule("Global","Defaults",Type.TIMER,0,0);
 
@@ -41,6 +43,8 @@ final class Rule
     Rule stat(Skill s) { skill = s; return this; }
     Rule action(String text) { action = text; return this; }
 
+    boolean heart() { return title.equals("Imbued heart") || title.equals("Saturated heart"); }
+
     boolean cannonAmmo() { return title.equals("Cannon low") || title.equals("Cannon empty"); }
 
     boolean potionBoost()
@@ -51,6 +55,13 @@ final class Rule
     static final class Options
     {
         boolean enabled, banner = true, desktop, chat, highlight, sound, flash, lastDose;
+        PartySide partySide = PartySide.Auto;
+        PartyChoice partyChoice = PartyChoice.Global;
+        int partySize = 100;
+        boolean flashByType;
+        int combatRgb = 0x36db72, prayerRgb = 0x388bff, hpRgb = 0xff4040;
+        boolean heartTimer;
+        boolean danceEnabled() { return partyChoice == PartyChoice.Global ? potionParty : partyChoice == PartyChoice.On; }
         boolean pulse = true, suppressFlash, potionParty;
         int flashRgb = 0xffaa33, flashStrength = 30, flashMillis = 900, flashWidth = 6;
         SmartRemindersConfig.FlashStyle flashStyle = SmartRemindersConfig.FlashStyle.BORDER;
@@ -76,11 +87,13 @@ final class Rule
             }
             if (r.cannonAmmo() || r.title.equals("Prayer depleted")) priority = 4;
             idle = r.activity == Activity.THIEVING ? 30 : r.activity == Activity.SKILL ? 60 : 15;
-            duration = r.ready || r.type == Type.EVENT ? 8 : 0;
+            if (r.heart())
+            {
+                previous = false;
+                heartTimer = true;
+            }
             if (r.title.equals("Cannon despawn")) warn = 60;
-            if (r.group.equals("Status") || r.group.equals("Cooldowns")) duration = 8;
             if (r.area == Area.NMZ && r.type == Type.TIMER) warn = 10;
-            if (r.title.equals("Cannon empty") || r.title.equals("Repair cannon")) duration = 0;
             if (r.type == Type.LOW || r.type == Type.CHARGES) colour = 0xffb858;
         }
     }

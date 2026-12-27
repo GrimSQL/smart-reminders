@@ -65,7 +65,18 @@ final class Preferences
             if (stored.has("overrides")) return stored.getAsJsonObject("overrides");
             // Migrate old snapshots without locking untouched fields to their former values.
             JsonObject defaults = fields(new Options(r));
-            fields(decode(r,raw)).entrySet().forEach(e -> {
+            // Pre-inheritance profiles saved the old first-use gate even when untouched.
+            if (r.title.equals("Prayer regeneration potion") && r.type == Type.TIMER)
+                stored.remove("previous");
+            if (r.heart())
+            {
+                stored.remove("previous");
+                stored.addProperty("heartTimer",true);
+            }
+            if ((r.ready || r.type == Type.EVENT || r.group.equals("Status") || r.group.equals("Cooldowns"))
+                && stored.has("duration") && stored.get("duration").getAsInt() == 8)
+                stored.remove("duration");
+            fields(decode(r,stored.toString())).entrySet().forEach(e -> {
                 if (!e.getValue().equals(defaults.get(e.getKey()))) result.add(e.getKey(),e.getValue());
             });
         }
@@ -134,6 +145,10 @@ final class Preferences
                 Options o = gson.fromJson(raw, Options.class);
                 if (o != null && o.style != null && o.file != null && o.message != null)
                 {
+                    if (o.partySize == 0) o.partySize = 100;
+                    o.partySize = Math.max(25,Math.min(250,o.partySize));
+                    if (o.partySide == null) o.partySide = PartySide.Auto;
+                    if (o.partyChoice == null) o.partyChoice = PartyChoice.Global;
                     if (o.flashMillis == 0)
                     {
                         o.flashRgb = o.colour;

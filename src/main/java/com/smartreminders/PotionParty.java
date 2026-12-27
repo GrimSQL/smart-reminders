@@ -82,6 +82,13 @@ final class PotionParty extends Overlay
         setLayer(OverlayLayer.ABOVE_SCENE);
     }
 
+    static int side(PartySide side,int x,int right,int width)
+    {
+        if (side == PartySide.Left) return -1;
+        if (side == PartySide.Right) return 1;
+        return x+18+width < right ? 1 : -1;
+    }
+
     static boolean potion(Rule r)
     {
         return r.type == Type.BOOST && r.potionBoost() ||
@@ -104,10 +111,12 @@ final class PotionParty extends Overlay
         net.runelite.api.Point feet = player.getCanvasTextLocation(graphics,"",0);
         if (feet == null) return null;
         int x = feet.getX(), y = feet.getY();
+        Options options = plugin.prefs.get(GLOBAL);
         int right = plugin.client.getViewportXOffset() + plugin.client.getViewportWidth();
-        int side = x+106 < right ? 1 : -1;
+        int width = 88*options.partySize/100, height = 108*options.partySize/100;
+        int side = side(options.partySide,x,right,width);
         BufferedImage image = frame((int)((System.nanoTime()/70000000L)%48));
-        graphics.drawImage(image,x+side*62-44,y-102,null);
+        graphics.drawImage(image,x+side*(18+width/2)-width/2,y-102*options.partySize/100,width,height,null);
         return null;
     }
 }

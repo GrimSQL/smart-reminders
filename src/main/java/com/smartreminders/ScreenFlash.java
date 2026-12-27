@@ -21,9 +21,28 @@ final class ScreenFlash
 
     static ScreenFlash create(Rule.Options o, SmartRemindersConfig settings, long now)
     {
+        return create(Rule.GLOBAL,o,settings,now);
+    }
+
+    static int colour(Rule r,Rule.Options o,int fallback)
+    {
+        if (o.flash) return o.flashRgb;
+        if (!o.flashByType) return fallback;
+        if (r.title.startsWith("Prayer") || r.title.equals("Super restore")) return o.prayerRgb;
+        if (r.title.equals("Hitpoints")) return o.hpRgb;
+        switch (r.activity)
+        {
+            case MELEE: case MAGIC: case RANGED: case COMBAT: return o.combatRgb;
+            default: return r.heart() || r.cannonAmmo() || r.title.equals("Special attack")
+                || r.group.equals("Raid boosts") || r.title.startsWith("Overload") ? o.combatRgb : fallback;
+        }
+    }
+
+    static ScreenFlash create(Rule r,Rule.Options o, SmartRemindersConfig settings, long now)
+    {
         if (o.flash) return new ScreenFlash(o.flashStyle,o.flashRgb,o.flashWidth,o.flashStrength,o.flashMillis,now);
         if (o.suppressFlash || !settings.flashAll()) return null;
-        return new ScreenFlash(settings.flashStyle(),settings.flashRgb().getRGB(),settings.flashWidth(),
+        return new ScreenFlash(settings.flashStyle(),colour(r,o,settings.flashRgb().getRGB()),settings.flashWidth(),
             settings.flashStrength(),settings.flashMillis(),now);
     }
 

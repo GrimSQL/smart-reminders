@@ -29,6 +29,82 @@ public class PlaytestTest
         return t.engine.update(r,o,t.read(r,o),++t.tick);
     }
 
+    @Test public void mageAlertsStayUntilUsedOrDismissed()
+    {
+        t.bag.weapon="ancient staff";
+        t.bag.add("Prayer regen. potion(3)",30128,1);
+        for (String name : List.of("Prayer regeneration potion","Imbued heart","Saturated heart"))
+        {
+            Rule r=rule(name);
+            if (r.heart()) t.bag.add(name,name.startsWith("Imbued")?20724:27641,1);
+            Options o=new Options(r);
+            assertFalse(o.previous);
+            t.signals.combat=t.tick;
+            Alert first=sample(r,o);
+            assertNotNull(name,first);
+            assertTrue(first.notify);
+            t.tick+=150;
+            t.signals.combat=t.tick;
+            Alert still=sample(r,o);
+            assertNotNull(still);
+            assertFalse(still.notify);
+            t.engine.dismiss(still);
+            assertNull(sample(r,o));
+            when(client.getVarbitValue(r.bit)).thenReturn(10,0);
+            assertNull(sample(r,o));
+            assertTrue(sample(r,o).notify);
+        }
+        for (Rule r : catalogue.rules) assertEquals(r.title,0,new Options(r).duration);
+    }
+
+    @Test public void heartAndPrayerReadouts()
+    {
+        HeartTimer timer = new HeartTimer(new SmartRemindersPlugin(),new BufferedImage(1,1,2),20724,"Imbued heart");
+        timer.seconds=366;
+        assertEquals("6:06",timer.getText());
+        timer.seconds=9;
+        assertEquals("0:09",timer.getText());
+        when(client.getVarbitValue(net.runelite.api.Prayer.PROTECT_FROM_MELEE.getVarbit())).thenReturn(1);
+        assertEquals(12,PrayerEstimate.drain(client));
+        assertEquals("12 pp / ~36s",PrayerEstimate.detail(12,0,12,0,99));
+        assertEquals("12 pp / ~54s",PrayerEstimate.detail(12,15,12,0,99));
+        assertEquals("12 pp / ~42s",PrayerEstimate.detail(12,0,12,2,99));
+        assertEquals("12 pp / No drain",PrayerEstimate.detail(12,0,0,0,99));
+        assertEquals("0 pp / 0s",PrayerEstimate.detail(0,0,0,0,99));
+    }
+
+    @Test public void partyAndFlashOverrides()
+    {
+        Preferences prefs=new Preferences(null);
+        Rule r=rule("Divine super combat potion");
+        Options local=prefs.copy(r);
+        local.partyChoice=PartyChoice.Off;
+        prefs.save(r,local);
+        Options g=prefs.copy(GLOBAL);
+        g.potionParty=true;
+        g.partySize=175;
+        g.partySide=PartySide.Left;
+        g.flashByType=true;
+        prefs.save(GLOBAL,g);
+        assertFalse(prefs.get(r).danceEnabled());
+        assertTrue(prefs.get(rule("Magic potion")).danceEnabled());
+        assertEquals(175,prefs.get(r).partySize);
+        assertEquals(-1,PotionParty.side(prefs.get(r).partySide,500,900,88));
+        assertEquals(1,PotionParty.side(PartySide.Right,890,900,88));
+        assertEquals(-1,PotionParty.side(PartySide.Auto,890,900,88));
+        assertEquals(g.combatRgb,ScreenFlash.colour(r,prefs.get(r),0));
+        assertEquals(g.prayerRgb,ScreenFlash.colour(rule("Prayer regeneration potion"),g,0));
+        assertEquals(g.hpRgb,ScreenFlash.colour(rule("Hitpoints"),g,0));
+        local=prefs.copy(r);
+        local.flash=true;
+        local.flashRgb=0x123456;
+        local.partyChoice=PartyChoice.On;
+        prefs.save(r,local);
+        prefs.reset(GLOBAL);
+        assertTrue(prefs.get(r).danceEnabled());
+        assertEquals(0x123456,ScreenFlash.colour(r,prefs.get(r),0));
+    }
+
     @Test public void actualPrayerDrainOnly()
     {
         Rule r = rule("Prayer depleted");

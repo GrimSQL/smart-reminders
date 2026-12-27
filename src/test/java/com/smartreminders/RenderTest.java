@@ -219,6 +219,10 @@ public class RenderTest
                 assertTrue(findButton(panel,"Restore rule defaults").getToolTipText().contains("only"));
                 findButton(panel,"Global defaults").doClick(0);
                 findButton(panel,"Appearance").doClick(0);
+                findButton(panel,"Delivery").doClick(0);
+                p.paused=true;
+                panel.syncPause();
+                assertEquals(Color.YELLOW,findButton(panel,"Resume").getForeground());
                 panel.setSize(242,panel.getPreferredSize().height);
                 layout(panel);
                 BufferedImage global = new BufferedImage(242,panel.getHeight(),BufferedImage.TYPE_INT_RGB);

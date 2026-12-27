@@ -18,7 +18,7 @@ final class Inventory
     final Map<String,Integer> ids = new HashMap<>(), amounts = new HashMap<>();
     final Map<Integer,Integer> runes = new HashMap<>();
     String weapon = "";
-    int glory, ammo, ammoIcon, slots, pouchMin = Integer.MAX_VALUE;
+    int prayerBonus, glory, ammo, ammoIcon, slots, pouchMin = Integer.MAX_VALUE;
     String pouchRune = "";
 
     static final Map<Integer,String> MIXES = new HashMap<>();
@@ -40,6 +40,9 @@ final class Inventory
 
     static String key(String raw, int id)
     {
+        if (id == 30125 || id == 30128 || id == 30131 || id == 30134) return "prayer regeneration potion";
+        if (id == 20724) return "imbued heart";
+        if (id == 27641) return "saturated heart";
         if (MIXES.containsKey(id)) return MIXES.get(id);
         int n = id >= 20913 && id <= 20996 ? id - 20913 :
             id >= 25754 && id <= 25765 ? 84 + id - 25754 : -1;
@@ -94,6 +97,11 @@ final class Inventory
                 if (def.getNote() != -1) continue;
                 String name = Text.removeTags(def.getName()).toLowerCase(Locale.ROOT);
                 add(name, i.getId(), i.getQuantity());
+                if (container == InventoryID.WORN)
+                {
+                    var stats = items.getItemStats(i.getId());
+                    if (stats != null && stats.getEquipment() != null) prayerBonus += stats.getEquipment().getPrayer();
+                }
                 if (container == InventoryID.INV)
                 {
                     if (name.endsWith(" rune")) runes.merge(i.getId(), i.getQuantity(), Integer::sum);

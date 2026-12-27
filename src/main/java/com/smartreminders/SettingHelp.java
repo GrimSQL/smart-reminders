@@ -7,6 +7,8 @@ final class SettingHelp
         String description;
         switch (r.title)
         {
+            case "Prayer": description = "Points left and estimated seconds based on active prayers, equipment and Prayer regeneration. Enemy drains can shorten this."; break;
+            case "Imbued heart": case "Saturated heart": description = "Shows the reuse cooldown in minutes and seconds. Ready appears in magic combat even before the first use."; break;
             case "Task complete": description = "Slayer task completion. Appears for about seven seconds when the remaining kill count drops from a positive number to zero. A cancelled task can also reset the counter."; break;
             case "Task remaining": description = "Warn when the remaining kills on your Slayer task reach the selected limit."; break;
             case "Prayer depleted": description = "The game reported that your prayer points ran out. Manually switching prayers off does not trigger this."; break;
@@ -68,6 +70,11 @@ final class SettingHelp
             case "Show timer while active": return "Display a quiet countdown before the warning. It does not send an extra notification.";
             case "Highlight item": return "Highlight the matching item in your inventory when one is available.";
             case "Match activity": return "Use each rule's activity filter, such as melee or thieving, where available.";
+            case "Colours by type": return "Use separate flash colours for combat, Prayer and Hitpoints. Custom screen flash on a reminder overrides these colours. Other alerts use Flash colour.";
+            case "Pete size (%)": return "Scale the dance from 25% to 250%. The default is 100%.";
+            case "Pete side": return "Choose the left or right side of your character. Auto moves Pete left near the right edge.";
+            case "Party Pete": return "Global follows the shared switch. On or Off overrides it only for this potion.";
+            case "Cooldown infobox": return "Show minutes and seconds until the heart is ready in the RuneLite infobox area. An existing Timers & Buffs heart timer takes priority.";
             case "Party Pete dance": return "Party Pete dances beside you when a carried potion is due. Try Preview stack here. Early warnings and active timers stay quiet.";
             case "Flash for all reminders": return "Apply a screen flash to all notifications unless the rule has a custom flash or ignores it.";
             case "Custom screen flash": return "Use this rule's flash instead of the global style. Try Preview stack in game to test it.";

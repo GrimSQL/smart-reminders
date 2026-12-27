@@ -36,6 +36,9 @@ public class SmartRemindersPlugin extends Plugin
     @Inject private ItemManager items;
     @Inject private ClientToolbar toolbar;
     @Inject private OverlayManager overlays;
+    @Inject private net.runelite.client.ui.overlay.infobox.InfoBoxManager boxes;
+    private HeartTimer heartBox;
+    private final Map<String,String> magicStatus = new HashMap<>();
     @Inject private ConfigManager config;
     @Inject private PluginManager plugins;
     @Inject private KeyManager keys;
@@ -111,14 +114,41 @@ public class SmartRemindersPlugin extends Plugin
         clear();
     }
 
+    private void removeHeart()
+    {
+        if (heartBox != null)
+        {
+            boxes.removeInfoBox(heartBox);
+            heartBox = null;
+        }
+    }
+
+    private void updateHeart(Rule heart,Input input)
+    {
+        if (heart == null || HeartTimer.alreadyShown(boxes))
+        {
+            removeHeart();
+            return;
+        }
+        if (heartBox == null || heartBox.item != input.icon)
+        {
+            removeHeart();
+            heartBox = new HeartTimer(this,items.getImage(input.icon),input.icon,heart.title);
+            heartBox.seconds = input.seconds;
+            boxes.addInfoBox(heartBox);
+        }
+        heartBox.seconds = input.seconds;
+    }
+
     private void clear()
     {
         tracker.reset();
-        dancing = false; visible = highlights = List.of();
+        removeHeart(); dancing = false; visible = highlights = List.of();
         example = preview = null;
         rotation = page = 0;
         effect = null;
         divineStatus = "";
+        magicStatus.clear();
         dismissed.clear();
         audio.clear();
     }
@@ -128,7 +158,7 @@ public class SmartRemindersPlugin extends Plugin
         paused = !paused;
         if (paused)
         {
-            dancing = false; visible = highlights = List.of();
+            removeHeart(); dancing = false; visible = highlights = List.of();
             audio.clear();
             effect = null;
         }
@@ -162,7 +192,7 @@ public class SmartRemindersPlugin extends Plugin
         switch (e.getGameState())
         {
             case LOGIN_SCREEN: case HOPPING: case CONNECTION_LOST: case LOGGING_IN: clear(); break;
-            case LOADING: dancing = false; visible = highlights = List.of(); audio.clear(); break;
+            case LOADING: removeHeart(); dancing = false; visible = highlights = List.of(); audio.clear(); break;
             default: break;
         }
     }
@@ -226,7 +256,7 @@ public class SmartRemindersPlugin extends Plugin
         if (o.chat) client.addChatMessage(ChatMessageType.CONSOLE, "", Text.escapeJagex(text), null);
         if (o.sound) audio.play(o.file,o.volume,msg -> { if (!msg.equals("Sound played")) panel.feedback(msg); });
         long now = System.nanoTime();
-        if (effect == null || !effect.active(now)) effect = ScreenFlash.create(o,settings,now);
+        if (effect == null || !effect.active(now)) effect = ScreenFlash.create(a.rule,o,settings,now);
     }
 
     @Subscribe public void onGameTick(GameTick e)
@@ -235,7 +265,7 @@ public class SmartRemindersPlugin extends Plugin
         if (client.getGameState() != GameState.LOGGED_IN || client.getLocalPlayer() == null
             || client.getItemContainer(InventoryID.INV) == null)
         {
-            dancing = false; visible = highlights = List.of();
+            removeHeart(); dancing = false; visible = highlights = List.of();
             return;
         }
         Rule.Area before = tracker.area;
@@ -249,7 +279,8 @@ public class SmartRemindersPlugin extends Plugin
             else tracker.engine.dismiss(clicked);
         }
         if (paused) return;
-        boolean partyEnabled = prefs.get(Rule.GLOBAL).potionParty;
+        Rule heart = null;
+        Input heartInput = null;
         boolean dance = false;
         List<Alert> alerts = new ArrayList<>(), banners = new ArrayList<>(), marks = new ArrayList<>();
         for (Rule r : catalogue.rules)
@@ -262,7 +293,18 @@ public class SmartRemindersPlugin extends Plugin
                 Options critical = prefs.get(catalogue.cannonEmpty);
                 if (critical.enabled && input.value <= critical.limit) input.valid = false;
             }
+            if (r.heart() && o.heartTimer && input.valid && input.present && input.seconds > 0 && !(o.bank && tracker.banking))
+            {
+                heart = r;
+                heartInput = input;
+            }
             Alert a = tracker.engine.update(r,o,input,tracker.tick);
+            if (developerMode && (r.heart() || r.bit == net.runelite.api.gameval.VarbitID.PRAYER_REGENERATION_POTION_TIMER))
+            {
+                String status = "carried=" + input.present + " active=" + (input.value > 0)
+                    + " allowed=" + input.allowed + " previous=" + o.previous + " visible=" + (a != null && o.banner);
+                if (!status.equals(magicStatus.put(r.id,status))) LOG.info("Reminder {} {}",r.title,status);
+            }
             if (developerMode && r.bit == net.runelite.api.gameval.VarbitID.DIVINECOMBAT_POTION_TIME)
             {
                 String status = "carried=" + input.present + " boosted=" + (input.value > 0) +
@@ -275,9 +317,10 @@ public class SmartRemindersPlugin extends Plugin
             if (a != null)
             {
                 alerts.add(a);
-                if (partyEnabled && PotionParty.due(a,input)) dance = true;
+                if (o.danceEnabled() && PotionParty.due(a,input)) dance = true;
             }
         }
+        updateHeart(heart,heartInput);
         alerts.sort(Comparator.comparingInt((Alert a) -> -a.options.priority).thenComparingInt(a -> a.start));
         for (Alert a : alerts)
         {
@@ -290,12 +333,12 @@ public class SmartRemindersPlugin extends Plugin
             example = preview;
             preview = null;
             previewEnd = tracker.tick + 10;
-            effect = ScreenFlash.create(prefs.get(example),settings,System.nanoTime());
+            effect = ScreenFlash.create(example,prefs.get(example),settings,System.nanoTime());
         }
         if (example != null && tracker.tick < previewEnd)
         {
-            if (partyEnabled && (example == Rule.GLOBAL || PotionParty.potion(example))) dance = true;
             Options o = prefs.get(example);
+            if (o.danceEnabled() && (example == Rule.GLOBAL || PotionParty.potion(example))) dance = true;
             banners.add(0, new Alert(example,o,o.message.isEmpty() ? example.title : o.message,
                 "Preview",tracker.bag.ids.getOrDefault(example.item,example.icon),tracker.tick,false));
         }

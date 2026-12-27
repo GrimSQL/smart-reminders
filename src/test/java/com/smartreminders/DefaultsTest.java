@@ -54,6 +54,27 @@ public class DefaultsTest
         assertEquals(Style.DEFAULT,prefs.get(r).style);
     }
 
+    @Test public void previousProfileDefaults()
+    {
+        ConfigManager config = mock(ConfigManager.class);
+        for (String title : List.of("Prayer regeneration potion","Imbued heart","Saturated heart"))
+        {
+            Rule r = rule(title);
+            Options old = new Options(r);
+            old.previous = true;
+            old.duration = r.heart() ? 8 : 0;
+            old.chat = true;
+            when(config.getConfiguration(Preferences.GROUP,r.id)).thenReturn(new Gson().toJson(old));
+            Options migrated = new Preferences(config).get(r);
+            assertFalse(migrated.previous);
+            assertTrue(migrated.chat);
+            assertEquals(0,migrated.duration);
+            if (r.heart()) assertTrue(migrated.heartTimer);
+            when(config.getConfiguration(Preferences.GROUP,r.id)).thenReturn("{\"overrides\":{\"previous\":true}}");
+            assertTrue(new Preferences(config).get(r).previous);
+        }
+    }
+
     @Test public void boostDefaults()
     {
         assertTrue(rule("Prayer").enabled);

@@ -57,7 +57,12 @@ final class SmartRemindersPanel extends PluginPanel
         JPanel actions = new JPanel(new GridLayout(1,2,4,0));
         actions.setOpaque(false);
         actions.add(pause);
-        actions.add(button("Reset alerts", () -> plugin.resetRequested = true));
+        actions.add(button("Reset alerts", () -> {
+            if (JOptionPane.showConfirmDialog(this,
+                "Clear current alerts and tracking history?\nYour settings will be kept. Active conditions may alert again.",
+                "Reset alerts?",JOptionPane.YES_NO_OPTION,JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION)
+                plugin.resetRequested = true;
+        }));
         pause.addActionListener(e -> { plugin.toggle(); syncPause(); });
         syncPause();
         add(actions);
@@ -144,7 +149,13 @@ final class SmartRemindersPanel extends PluginPanel
         picker.filter();
     }
 
-    void syncPause() { pause.setText(plugin.paused ? "Resume" : "Pause"); }
+    void syncPause()
+    {
+        pause.setText(plugin.paused ? "Resume" : "Pause");
+        pause.setForeground(plugin.paused ? Color.YELLOW : Color.WHITE);
+        pause.setFont(plugin.paused ? FontManager.getRunescapeBoldFont() : FontManager.getRunescapeFont());
+        pause.setToolTipText(plugin.paused ? "All alerts are paused. Click to resume." : "Pause all alerts.");
+    }
 
     @Override public void onActivate()
     {
@@ -287,7 +298,15 @@ final class SmartRemindersPanel extends PluginPanel
     private void editCommon(Rule r)
     {
         form = section("Delivery");
-        if (globalMode) check(form,"Party Pete dance",o.potionParty,b -> o.potionParty=b);
+        if (globalMode)
+        {
+            check(form,"Party Pete dance",o.potionParty,b -> o.potionParty=b);
+            number(form,"Pete size (%)",o.partySize,25,250,n -> o.partySize=n);
+            choice("Pete side",PartySide.values(),o.partySide,v -> o.partySide=v);
+        }
+        else if (PotionParty.potion(r))
+            choice("Party Pete",PartyChoice.values(),o.partyChoice,v -> o.partyChoice=v);
+        if (r.heart()) check(form,"Cooldown infobox",o.heartTimer,b -> o.heartTimer=b);
         check(form,"Show on screen",o.banner,b -> o.banner=b);
         form.add(new JLabel(wrap("Shows a row on the game screen. Multiple reminders stack vertically.")));
         if (r.type == Type.TIMER || r.type == Type.BOOST || r.cannonAmmo())
@@ -309,6 +328,16 @@ final class SmartRemindersPanel extends PluginPanel
             effects.addActionListener(e -> { o.flashStyle=(SmartRemindersConfig.FlashStyle)effects.getSelectedItem(); save(); });
             form.add(effects);
             form.add(button("Flash colour",() -> colour("Flash",o.flashRgb,n -> o.flashRgb=n)));
+            if (globalMode)
+            {
+                check(form,"Colours by type",o.flashByType,b -> o.flashByType=b);
+                if (o.flashByType)
+                {
+                    form.add(button("Combat colour",() -> colour("Combat",o.combatRgb,n -> o.combatRgb=n)));
+                    form.add(button("Prayer colour",() -> colour("Prayer",o.prayerRgb,n -> o.prayerRgb=n)));
+                    form.add(button("HP colour",() -> colour("HP",o.hpRgb,n -> o.hpRgb=n)));
+                }
+            }
             number(form,"Strength (%)",o.flashStrength,1,100,n -> o.flashStrength=n);
             number(form,"Length (ms)",o.flashMillis,200,3000,n -> o.flashMillis=n);
             number(form,"Border width (px)",o.flashWidth,1,30,n -> o.flashWidth=n);
@@ -503,6 +532,18 @@ final class SmartRemindersPanel extends PluginPanel
     }
 
 
+    private <T> void choice(String name,T[] values,T value,Consumer<T> update)
+    {
+        JPanel line = new JPanel(new BorderLayout());
+        line.setOpaque(false);
+        JComboBox<T> box = new JComboBox<>(values);
+        box.setSelectedItem(value);
+        box.addActionListener(e -> { update.accept(box.getItemAt(box.getSelectedIndex())); save(); });
+        line.add(new JLabel(name),BorderLayout.WEST);
+        line.add(box,BorderLayout.EAST);
+        form.add(withHelp(line,name));
+    }
+
     private void check(JPanel p, String name, boolean value, Consumer<Boolean> change)
     {
         JPanel line = new JPanel(new BorderLayout());
@@ -520,7 +561,7 @@ final class SmartRemindersPanel extends PluginPanel
         line.add(text, BorderLayout.CENTER);
         line.add(b, BorderLayout.EAST);
         b.setOpaque(false);
-        b.addActionListener(e -> { change.accept(b.isSelected()); save(); if (name.startsWith("Use %") || name.equals("Custom screen flash") || name.equals("Flash for all reminders")) edit(); });
+        b.addActionListener(e -> { change.accept(b.isSelected()); save(); if (name.startsWith("Use %") || name.equals("Custom screen flash") || name.equals("Flash for all reminders") || name.equals("Colours by type")) edit(); });
         p.add(withHelp(line,name));
     }
 

@@ -375,9 +375,14 @@ final class Tracker
             case "Prayer depleted":
                 if (client.getBoostedSkillLevel(Skill.PRAYER) > 0) signals.end.remove(r.title);
                 in.value = signals.remaining(r.title,tick);
-                in.detail = "0 points";
+                in.detail = "0 pp / 0s";
                 break;
-            case "Prayer": case "Hitpoints": in.value = level; break;
+            case "Prayer":
+                in.value = level;
+                in.detail = PrayerEstimate.detail(level,bag.prayerBonus,PrayerEstimate.drain(client),
+                    bit(PRAYER_REGENERATION_POTION_TIMER),client.getRealSkillLevel(Skill.PRAYER));
+                break;
+            case "Hitpoints": in.value = level; break;
             case "Energy restored": case "Run energy": in.value = energy; break;
             case "Special attack": in.value = lastSpec / 10; in.detail = in.value + "%"; break;
             case "Oxygen": in.value = bit(FOSSIL_UNDERWATER_OXYGEN) / 10; in.valid = in.value > 0; break;
