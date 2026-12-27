@@ -40,10 +40,19 @@ final class Rule
     Rule stat(Skill s) { skill = s; return this; }
     Rule action(String text) { action = text; return this; }
 
+    boolean cannonAmmo() { return title.equals("Cannon low") || title.equals("Cannon empty"); }
+
+    boolean potionBoost()
+    {
+        return group.equals("Raid boosts") || (group.equals("Boosts") && !item.endsWith(" pie") && !item.startsWith("dragon "));
+    }
+
     static final class Options
     {
         boolean enabled, banner = true, desktop, chat, highlight, sound, flash, lastDose;
-        boolean pulse = true;
+        boolean pulse = true, suppressFlash;
+        int flashRgb = 0xffaa33, flashStrength = 30, flashMillis = 900, flashWidth = 6;
+        SmartRemindersConfig.FlashStyle flashStyle = SmartRemindersConfig.FlashStyle.BORDER;
         boolean showActive, idleHide, percentage, runes, inventory, previous, match = true, bank = true, combat, icon = true, countdown = true;
         int limit, idle, warn, repeat, duration, volume = 75, priority = 2, colour = 0x54dbc1;
         int background = 0x1e1e1e, foreground = 0xffffff, size = 14, opacity = 255;
@@ -59,6 +68,12 @@ final class Rule
                 (r.group.equals("Boosts") && r.activity != Activity.SKILL && !r.item.startsWith("dragon ")))
                 previous = false;
             limit = r.threshold;
+            if (r.potionBoost() && (r.activity == Activity.MELEE || r.activity == Activity.RANGED))
+            {
+                percentage = true;
+                limit = 70;
+            }
+            if (r.cannonAmmo() || r.title.equals("Prayer depleted")) priority = 4;
             idle = r.activity == Activity.THIEVING ? 30 : r.activity == Activity.SKILL ? 60 : 15;
             duration = r.ready || r.type == Type.EVENT ? 8 : 0;
             if (r.title.equals("Cannon despawn")) warn = 60;

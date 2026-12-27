@@ -11,7 +11,7 @@ final class Engine
 
     static final class State
     {
-        boolean armed, active;
+        boolean armed, active, dismissed, passiveDismissed;
         int start, sent, phase;
     }
 
@@ -44,6 +44,14 @@ final class Engine
             this.start = start;
             this.notify = notify;
         }
+    }
+
+    void dismiss(Alert alert)
+    {
+        State state = history.get(alert.rule.id);
+        if (state == null) return;
+        if (alert.passive) state.passiveDismissed = true;
+        else if (state.active && state.start == alert.start) state.dismissed = true;
     }
 
     void reset() { history.clear(); }
@@ -80,34 +88,44 @@ final class Engine
         if (!due && timer && o.showActive && in.allowed && in.seconds > 0 && !last)
         {
             s.active = false;
+            if (s.passiveDismissed) return null;
             String value = in.seconds / 60 + ":" + (in.seconds % 60 < 10 ? "0" : "") + in.seconds % 60;
             return new Alert(r, o, o.message.isEmpty() ? r.title : o.message, value,
                 in.icon > 0 ? in.icon : r.icon, tick, false, true);
         }
+        if (due) s.passiveDismissed = false;
         if (!due || (o.previous && !s.armed))
         {
             s.active = false;
             return null;
         }
         if (!in.allowed) return null;
-        int phase = early ? 1 : 2;
+        int phase = early ? 1 : r.title.equals("Cannon empty") && in.value == 2 ? 3 : 2;
         boolean first = !s.active || s.phase != phase;
         if (first)
         {
             s.active = true;
             s.phase = phase;
             s.start = tick;
+            s.dismissed = false;
         }
+        if (s.dismissed) return null;
         int lifetime = last ? 6 : o.duration;
         if (lifetime > 0 && tick - s.start >= ticks(lifetime)) return null;
         boolean send = first || (!last && o.repeat > 0 && tick - s.sent >= ticks(o.repeat));
         if (send) s.sent = tick;
         String text = o.message.isEmpty() ? r.title : o.message;
         String detail = in.detail;
-        if (timer)
+        if (r.title.equals("Cannon low")) detail = in.value + " left / warn at " + o.limit;
+        else if (r.title.equals("Cannon empty"))
+        {
+            if (in.value == 2 && o.message.isEmpty()) text = "Cannon critical";
+            if (o.limit > 0) detail += " / warn at " + o.limit;
+        }
+        else if (timer)
             detail = early ? (o.countdown ? in.seconds + "s" : "Soon") :
                 last ? "Last dose" : r.ready ? "Ready" : s.armed ? "Expired" : "Not active";
-        else if (r.type == Type.BOOST && o.limit == 0 && !r.item.isEmpty())
+        else if (r.type == Type.BOOST && (o.limit == 0 || (o.percentage && in.value == 0)) && !r.item.isEmpty())
             detail = "Not boosted";
         else if (detail.isEmpty() && r.type != Type.EVENT)
             detail = Integer.toString(in.value);

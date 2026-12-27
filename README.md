@@ -12,12 +12,12 @@ The first build is for playtesting. No Plugin Hub release has been submitted. Fo
 
 Hover over a label to see its help. Type directly over the selected name or open the arrow to browse alphabetically. Use the arrow keys and Enter to choose. The dropdown shows On or Off per reminder. Set Dropdown rows to 4 through 16 in RuneLite settings.
 
-Choose a category such as ToA, CoX or Random events. Enable group and Disable group affect only that category, including matches hidden by your current search. Each action asks for confirmation. Individual rule settings remain separate.
+Search for a category using its full name or a shortcut like ToA, CoX or NMZ. Type SCB or DSCP in the reminder field to find a potion. The category count includes every member, even while filtering. Hover over the selected name or a dropdown row for a description. Current and Default refer to the selected reminder. Enable group and Disable group affect only that category, including matches hidden by your current search. Each action asks for confirmation. Individual rule settings remain separate.
 
 ![Divine super combat settings](docs/help.png)
 
 * Fuzzy search starts on for each profile. It uses RuneLite's search matching and lists literal matches first. Disable it for a case-insensitive phrase search.
-* Search by item or activity. A stock entry monitors remaining doses. A timer entry monitors the effect. A boost entry monitors the current skill level. See the [complete rule list](docs/rules.md) for individual defaults.
+* Search by item or activity. Dose warnings track remaining quantities separately. For example, Nightmare Zone contains the Overload timer and Dose warnings contains the low supply alert. A timer entry monitors the effect. A boost entry monitors the current skill level. See the [complete rule list](docs/rules.md) for individual defaults.
 * Each rule supports a banner, custom text, chat, RuneLite notification, WAV, a single screen flash and item highlighting where an item is known. Sound and flashes start off. A RuneLite notification can also play the global notification sound.
 * For a custom WAV, put a short PCM file directly in `.runelite/notifications` under the running client's home. Use Open folder and Choose WAV to pick a different sound per rule. Choose WAV enables playback for the selected rule. Copy sound to group copies the sound toggle, file and volume after confirmation. Maximum 5 seconds and 4 MB. Use simple ASCII filenames. Volume depends on mixer gain support. Sounds play in order. The queue retains up to eight waiting sounds and drops requests older than six seconds.
 * Drag the stack with Alt. Set a limit of 1 to 12 rows. Additional pages rotate every six game ticks. Higher priorities appear first. Set a lifetime of zero for a persistent row or a repeat interval of zero for one notification. Preview generates a temporary row while logged in. Item images come from the client. The bell is the fallback.
@@ -32,6 +32,14 @@ Combat style uses recent XP and weapon names. A quick switch can take several ti
 For boosted skills an absolute threshold triggers at or below the selected level, with zero meaning the base level. Percentage mode uses the peak actually observed. Generic skill targets cover food and stew boosts. Disable previous use if the target should apply without an observed boost. A final dose can produce a short expiry notice if consumption was observed and Last dose notice was selected.
 
 Special attack is under Vitals. It starts off. Set the slider from 1 to 100 percent. Reaching or exceeding the threshold produces one alert until energy falls below it, unless repeats are enabled.
+
+## Alerts and defaults
+
+* Click an alert to dismiss its current occurrence. A new effect, a later expiry phase or a fresh low-ammo cycle can alert again. Alt-drag still moves the stack.
+* Screen flashes start off. Choose a global style, colour, strength, duration and border width in the RuneLite settings. In Delivery, Custom screen flash overrides those values for one reminder. Ignore global flash opts one rule out. Use Preview stack in game to try the selected effect.
+* Cannon low defaults to 5 balls. Cannon empty defaults to 0. Increase the latter for a separate critical phase, keeping it below the low threshold. Zero still triggers a fresh alert. Prayer depleted responds to the English out-of-prayer game message.
+* Potion effects start enabled. Previously saved choices are preserved. Ordinary melee and ranged potions use 70% of the observed peak as a starting point. Magic and skill boosts use base level. Divine timers use the game's effect state. The best refresh point depends on equipment, enemy, supply cost and skill goals. See [Ranging potion](https://oldschool.runescape.wiki/w/Ranging_potion), [Maximum melee hit](https://oldschool.runescape.wiki/w/Maximum_melee_hit) and [Divine super combat potion](https://oldschool.runescape.wiki/w/Divine_super_combat_potion).
+* Developer mode logs changes in Divine super combat eligibility, weapon category, cannon placement and intended alert state. This does not confirm the pixels appeared on screen.
 
 ## Limits to verify in game
 

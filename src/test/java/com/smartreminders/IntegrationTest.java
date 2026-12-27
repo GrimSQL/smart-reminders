@@ -30,6 +30,7 @@ public class IntegrationTest
     @Mock PluginManager plugins;
     @Mock OverlayManager overlays;
     @Mock KeyManager keys;
+    @Mock net.runelite.client.input.MouseManager mouse;
     @Mock SmartRemindersConfig settings;
     @InjectMocks SmartRemindersPlugin plugin;
 
@@ -79,6 +80,7 @@ public class IntegrationTest
         Preferences prefs = new Preferences(null);
         Overlap overlap = new Overlap(config,plugins,plugin.catalogue,prefs);
         prefs.get(rule("Cannon empty")).enabled = true;
+        prefs.get(rule("Cannon low")).enabled = false;
         assertTrue(overlap.hint(rule("Cannon empty")).contains("Keep it"));
         prefs.get(rule("Cannon low")).enabled = true;
         assertTrue(overlap.hint(rule("Cannon empty")).contains("infobox"));

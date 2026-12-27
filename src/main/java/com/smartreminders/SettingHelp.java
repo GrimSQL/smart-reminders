@@ -2,6 +2,33 @@ package com.smartreminders;
 
 final class SettingHelp
 {
+    static String rule(Rule r)
+    {
+        String description;
+        switch (r.title)
+        {
+            case "Task complete": description = "Slayer task completion. Appears for about seven seconds when the remaining kill count drops from a positive number to zero. A cancelled task can also reset the counter."; break;
+            case "Task remaining": description = "Warn when the remaining kills on your Slayer task reach the selected limit."; break;
+            case "Prayer depleted": description = "The game reported that your prayer points ran out. Manually switching prayers off does not trigger this."; break;
+            case "Cannon low": description = "Show the loaded cannonball count and warning threshold. The default is five remaining. The empty alert takes over at zero."; break;
+            case "Cannon empty": description = "Default 0 warns when empty. Set a higher value for an extra critical alert before zero. Keep it below Cannon low. Reloading clears the warning."; break;
+            case "Special attack": description = "Notify when your special attack energy reaches the chosen percentage."; break;
+            default:
+                switch (r.type)
+                {
+                    case STOCK: description = "Counts remaining supplies in your inventory. The warning uses the number of doses or items left, independently of any active effect."; break;
+                    case TIMER: description = r.ready ? "Alerts when this cooldown finishes and the action is ready again." : "Tracks the duration of this effect and warns at expiry. Set Warn early for advance notice."; break;
+                    case CHARGES: description = "Warn when the last reported charge count reaches your threshold. Use Check on the item to refresh."; break;
+                    case BOOST: description = "Tracks your " + r.skill.getName() + " boost. Warn at a chosen level or percentage of the observed boost."; break;
+                    case HIGH: description = "Warn when the value reaches or exceeds your threshold."; break;
+                    case LOW: description = "Warn when the value falls to or below your threshold."; break;
+                    default: description = r.group.equals("Random events") ? "Notify only when this visitor targets you." : "Notify when this event is detected.";
+                }
+        }
+        return "<html><body width='155'><b>" + RulePicker.name(r) + "</b><br>" + RulePicker.group(r) +
+            "<br>" + description + "<br>Default " + (r.enabled ? "On" : "Off") + "</body></html>";
+    }
+
     static String explain(String name, Rule r)
     {
         switch (name)
@@ -38,7 +65,11 @@ final class SettingHelp
             case "Show seconds": return "Show seconds remaining during the early warning. Turn off to display Soon.";
             case "Show timer while active": return "Display a quiet countdown before the warning. It does not send an extra notification.";
             case "Highlight item": return "Highlight the matching item in your inventory when one is available.";
-            case "Flash screen once": return "Briefly flash the screen when this alert fires.";
+            case "Custom screen flash": return "Use this rule's flash instead of the global style. Try Preview stack in game to test it.";
+            case "Ignore global flash": return "Keep this rule quiet visually even when Flash for all reminders is on.";
+            case "Strength (%)": return "Adjust the flash intensity. The full-screen tint is capped so the game stays visible.";
+            case "Length (ms)": return "How long the flash lasts. 1000 milliseconds equals one second.";
+            case "Border width (px)": return "Width in pixels for Border and Border + fade.";
             case "RuneLite notification": return "Use RuneLite's notification settings. Its sound can play alongside Custom WAV. Choose one sound source to avoid duplicates.";
             case "Chat message": return "Print the reminder locally in your game chat. Other players cannot see it.";
             case "Priority (5 high)": return "Order simultaneous alerts from 5 to 1. Give urgent reminders a higher number to put them on the first page.";

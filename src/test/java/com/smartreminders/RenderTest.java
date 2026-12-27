@@ -121,11 +121,33 @@ public class RenderTest
                 picker.input.postActionEvent();
                 assertEquals("Goading potion",picker.input.getText());
                 assertNotNull(findButton(panel,"Conditions"));
+                picker.category.input.setText("toa");
+                picker.category.input.postActionEvent();
+                assertEquals("Tombs of Amascut",picker.category.input.getText());
+                picker.category.input.setText("cox");
+                picker.category.input.postActionEvent();
+                assertEquals("Chambers of Xeric",picker.category.input.getText());
+                picker.category.input.setText("nmz");
+                picker.category.input.postActionEvent();
+                assertEquals("Nightmare Zone",picker.category.input.getText());
+                assertEquals(1,picker.groupRules().stream().filter(r -> r.title.equals("Overload")).count());
+                picker.category.setSelectedItem("All reminders");
+                picker.input.setText("scb");
+                assertEquals("Super combat potion",picker.list.getSelectedValue().title);
+                picker.input.setText("dscp");
+                assertEquals("Divine super combat potion",picker.list.getSelectedValue().title);
+                picker.input.setText("task complete");
+                assertTrue(picker.input.getToolTipText().contains("Slayer task completion"));
+                picker.category.setSelectedItem("Disabled");
+                for (int i=0;i<picker.list.getModel().getSize();i++)
+                    assertFalse(p.prefs.get(picker.list.getModel().getElementAt(i)).enabled);
                 picker.category.setSelectedItem("Random events");
+                assertTrue(panel.groupState.getText().contains("All off"));
                 assertEquals(25,picker.groupRules().size());
                 panel.setGroup(true);
+                assertTrue(panel.groupState.getText().contains("All on"));
                 assertTrue(picker.groupRules().stream().allMatch(r -> p.prefs.get(r).enabled));
-                picker.category.setSelectedItem("ToA");
+                picker.category.setSelectedItem("Tombs of Amascut");
                 assertFalse(picker.groupRules().isEmpty());
                 assertTrue(picker.groupRules().stream().allMatch(r -> r.area == Area.TOA));
                 panel.setGroup(false);
@@ -169,16 +191,23 @@ public class RenderTest
                 assertEquals(55,p.prefs.get(picker.list.getSelectedValue()).limit);
                 picker.category.setSelectedItem("Random events");
                 p.prefs.get(picker.list.getModel().getElementAt(1)).enabled=false;
-                picker.list.setSize(220,23*8);
+                picker.category.setSelectedItem("All reminders");
+                picker.scroll.setSize(220,23*8);
+                layout(picker.scroll);
+                assertEquals(picker.scroll.getViewport().getWidth(),picker.list.getWidth());
+                assertTrue(picker.list.getWidth()<220);
+                picker.category.setSelectedItem("Random events");
+                layout(picker.scroll);
+                assertEquals(picker.scroll.getViewport().getWidth(),picker.list.getWidth());
                 BufferedImage dropdown = new BufferedImage(220,23*8,BufferedImage.TYPE_INT_RGB);
                 Graphics2D gList = dropdown.createGraphics();
-                picker.list.printAll(gList);
+                picker.scroll.printAll(gList);
                 gList.dispose();
                 int namePixels = 0, states = 0;
                 for (int x=0;x<220;x++) for (int y=0;y<23;y++)
                 {
                     if (x<180 && dropdown.getRGB(x,y)==Color.WHITE.getRGB()) namePixels++;
-                    if (x>=180 && dropdown.getRGB(x,y)==net.runelite.client.ui.ColorScheme.BRAND_ORANGE.getRGB()) states++;
+                    if (x>=160 && dropdown.getRGB(x,y)==net.runelite.client.ui.ColorScheme.BRAND_ORANGE.getRGB()) states++;
                 }
                 assertTrue(namePixels > 5 && states > 5);
                 ImageIO.write(dropdown,"png",new File(dir,"dropdown.png"));
@@ -188,8 +217,8 @@ public class RenderTest
         StringBuilder doc = new StringBuilder("# Smart Reminders rule index\n\n"+cat.rules.size()+" independent rules. All random events start off.\n\n");
         doc.append("|Category|Rule|Default|Threshold|\n|---|---|---|---|\n");
         for (Rule r : cat.rules)
-            doc.append("|").append(r.group).append("|").append(r.title).append("|").append(r.enabled?"On":"Off")
-                .append("|").append(r.max>0?r.threshold+" / "+r.max:"").append("|\n");
+            doc.append("|").append(RulePicker.group(r)).append("|").append(RulePicker.name(r)).append("|").append(r.enabled?"On":"Off")
+                .append("|").append(new Options(r).percentage ? new Options(r).limit + "% remaining" : r.max>0?r.threshold+" / "+r.max:"").append("|\n");
         java.nio.file.Files.writeString(new File(dir,"rules.md").toPath(),doc.toString());
     }
 }

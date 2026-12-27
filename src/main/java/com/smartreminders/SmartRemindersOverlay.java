@@ -15,6 +15,49 @@ final class SmartRemindersOverlay extends Overlay
 {
     private final SmartRemindersPlugin plugin;
     private final IntFunction<BufferedImage> image;
+    private volatile List<Hit> hits = List.of();
+
+    static final class Hit
+    {
+        final Alert alert;
+        final Rectangle bounds;
+        Hit(Alert alert, Rectangle bounds) { this.alert = alert; this.bounds = bounds; }
+    }
+
+    final net.runelite.client.input.MouseAdapter clicks = new net.runelite.client.input.MouseAdapter()
+    {
+        private boolean captured;
+        @Override public java.awt.event.MouseEvent mousePressed(java.awt.event.MouseEvent e)
+        {
+            if (e.getButton() != java.awt.event.MouseEvent.BUTTON1) return e;
+            captured = false;
+            if (e.isConsumed() || e.isAltDown() || e.isControlDown() || e.isShiftDown()) return e;
+            Rectangle area = getBounds();
+            for (Hit hit : hits)
+            {
+                if (hit.bounds.contains(e.getX()-area.x,e.getY()-area.y) && plugin.visible.contains(hit.alert))
+                {
+                    plugin.dismissed.add(hit.alert);
+                    captured = true;
+                    e.consume();
+                    break;
+                }
+            }
+            return e;
+        }
+
+        @Override public java.awt.event.MouseEvent mouseReleased(java.awt.event.MouseEvent e)
+        {
+            if (captured && e.getButton() == java.awt.event.MouseEvent.BUTTON1) e.consume();
+            return e;
+        }
+
+        @Override public java.awt.event.MouseEvent mouseClicked(java.awt.event.MouseEvent e)
+        {
+            if (captured && e.getButton() == java.awt.event.MouseEvent.BUTTON1) { e.consume(); captured=false; }
+            return e;
+        }
+    };
     SmartRemindersOverlay(SmartRemindersPlugin plugin, IntFunction<BufferedImage> image)
     {
         super(plugin);
@@ -34,11 +77,19 @@ final class SmartRemindersOverlay extends Overlay
     @Override public Dimension render(Graphics2D g)
     {
         List<Alert> all = plugin.visible;
-        if (all.isEmpty()) return null;
-        return paint(g, all, plugin.prefs.rows, plugin.page, image);
+        if (all.isEmpty()) { hits = List.of(); return null; }
+        List<Hit> next = new ArrayList<>();
+        Dimension size = paint(g,all,plugin.prefs.rows,plugin.page,image,next);
+        hits = next;
+        return size;
     }
 
     static Dimension paint(Graphics2D original, List<Alert> all, int rows, int page, IntFunction<BufferedImage> image)
+    {
+        return paint(original,all,rows,page,image,null);
+    }
+
+    private static Dimension paint(Graphics2D original,List<Alert> all,int rows,int page,IntFunction<BufferedImage> image,List<Hit> hits)
     {
         Graphics2D g = (Graphics2D)original.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -65,12 +116,13 @@ final class SmartRemindersOverlay extends Overlay
                 name = name.substring(0, name.length() - 2) + "…";
             int line = metrics.getHeight();
             int h = line + (compact ? 8 : 18) + (wrap ? line : 0);
+            if (hits != null) hits.add(new Hit(alert,new Rectangle(0,y,w,h)));
             int radius = paper ? 3 : compact ? 4 : 10;
             g.setColor(new Color(0,0,0,110));
             g.fillRoundRect(1, y + 2, w, h, radius, radius);
             g.setColor(new Color(bg.getRed(), bg.getGreen(), bg.getBlue(), custom ? o.opacity : 255));
             g.fillRoundRect(0,y,w,h,radius,radius);
-            if (o.pulse && !alert.passive && (alert.rule.type == Type.TIMER || alert.rule.type == Type.BOOST))
+            if (o.pulse && !alert.passive && (alert.rule.type == Type.TIMER || alert.rule.type == Type.BOOST || alert.rule.cannonAmmo()))
             {
                 double phase = System.nanoTime() / 1_000_000_000.0 * Math.PI;
                 int alpha = 32 + (int)(28 * Math.sin(phase));
@@ -85,6 +137,12 @@ final class SmartRemindersOverlay extends Overlay
             {
                 int d = compact ? 19 : 26;
                 BufferedImage icon = image.apply(alert.icon);
+                if (o.pulse && alert.rule.cannonAmmo())
+                {
+                    int glow = (int)(95 + 85*Math.sin(System.nanoTime()/1_000_000_000.0*Math.PI));
+                    g.setColor(new Color((accent.getRGB() & 0xffffff) | glow << 24,true));
+                    g.fillOval(6,y+(h-d)/2-2,d+4,d+4);
+                }
                 if (icon != null) g.drawImage(icon, 8, y + (h - d)/2, d, d, null);
             }
             int baseline = y + (h - (wrap ? 2 : 1)*line)/2 + metrics.getAscent();
@@ -144,11 +202,8 @@ final class SmartRemindersOverlay extends Overlay
         }
         @Override public Dimension render(Graphics2D g)
         {
-            if (System.nanoTime() < plugin.flashUntil)
-            {
-                g.setColor(new Color(plugin.flashColour & 0x00ffffff | 0x30000000, true));
-                g.fillRect(0,0,plugin.client.getCanvasWidth(),plugin.client.getCanvasHeight());
-            }
+            ScreenFlash current = plugin.effect;
+            if (current != null) current.paint(g,plugin.client.getCanvasWidth(),plugin.client.getCanvasHeight(),System.nanoTime());
             return null;
         }
     }

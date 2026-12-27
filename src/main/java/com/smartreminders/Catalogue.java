@@ -15,7 +15,7 @@ final class Catalogue
         "Fishing mix", "Super energy mix", "Super str. mix", "Magic essence mix", "Super restore mix", "Super def. mix",
         "Antidote+ mix", "Antifire mix", "Ranging mix", "Magic mix", "Hunting mix", "Zamorak mix",
         "Extended antifire mix", "Stamina mix", "Super antifire mix", "Extended super antifire mix", "Ancient mix"};
-    final Rule aggression;
+    final Rule aggression, cannonEmpty;
     final List<Rule> rules = new ArrayList<>();
     final Map<Integer, Rule> random = new HashMap<>();
 
@@ -58,7 +58,7 @@ final class Catalogue
     private void boost(String item, Skill skill, Activity a)
     {
         Rule r = add("Boosts", item, BOOST, 0, 126).item(item).stat(skill).when(a);
-        if (item.equals("Super combat potion")) r.on();
+        if (r.potionBoost()) r.on();
     }
 
     Catalogue()
@@ -127,6 +127,7 @@ final class Catalogue
             add("Raid boosts", "Twisted"+suffix, BOOST, 0, 126).item("Twisted"+suffix).stat(Skill.RANGED).in(Area.COX);
             add("Raid boosts", "Xeric's aid"+suffix, BOOST, 0, 126).item("Xeric's aid"+suffix).stat(Skill.DEFENCE).in(Area.COX);
         }
+        add("Vitals", "Prayer depleted", EVENT, 0, 0).icon(2434).on();
         add("Vitals", "Prayer", LOW, 15, 126).stat(Skill.PRAYER).icon(2434);
         add("Vitals", "Hitpoints", LOW, 30, 150).stat(Skill.HITPOINTS).icon(385);
         add("Vitals", "Run energy", LOW, 20, 100).icon(12625);
@@ -139,8 +140,8 @@ final class Catalogue
         add("Vitals", "Poisoned", EVENT, 0, 0);
         add("Vitals", "Venomed", EVENT, 0, 0);
         add("Vitals", "Preserve off", TIMER, 0, 0).ready().bit = PRAYER_PRESERVE;
-        add("Slayer", "Cannon empty", EVENT, 0, 0).icon(2).in(Area.OUTSIDE);
-        add("Slayer", "Cannon low", LOW, 5, 60).icon(2).in(Area.OUTSIDE);
+        cannonEmpty = add("Slayer", "Cannon empty", EVENT, 0, 60).icon(2).in(Area.OUTSIDE).on();
+        add("Slayer", "Cannon low", LOW, 5, 60).icon(2).in(Area.OUTSIDE).on();
         add("Slayer", "Repair cannon", EVENT, 0, 0).icon(6).in(Area.OUTSIDE);
         timer("Slayer", "Cannon despawn", 0, 1).icon(6).in(Area.OUTSIDE);
         aggression = timer("Slayer", "Aggression estimate", 0, 1).in(Area.OUTSIDE).ready();
@@ -258,5 +259,14 @@ final class Catalogue
         event("Sandwich Lady", "Sandwich", MACRO_SANDWICH_LADY_NPC);
         event("Pinball", "Flippa", PINBALL_INVITATION);
         event("Count Check", "CountCheck", MACRO_COUNTCHECK_SURFACE, MACRO_COUNTCHECK_UNDERWATER);
+        for (Rule r : rules)
+        {
+            if (r.group.equals("Potions") || r.potionBoost() ||
+                (r.type == STOCK && r.group.equals("Supplies") &&
+                    (r.item.endsWith(" potion") || r.item.endsWith(" restore") || r.item.equals("sanfew serum"))
+                    && rules.stream().noneMatch(x -> x.type != STOCK && x.item.equals(r.item))) ||
+                (r.group.equals("Raids") && (r.title.startsWith("Overload") || r.title.startsWith("Prayer enhance"))))
+                r.on();
+        }
     }
 }

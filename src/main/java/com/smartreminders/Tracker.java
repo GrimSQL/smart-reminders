@@ -232,6 +232,7 @@ final class Tracker
         {
             case STOCK:
                 in.value = bag.amounts.getOrDefault(r.item, 0);
+                in.detail = in.value + " left";
                 if (banking || (area == Area.TOA && !in.present && r.area != Area.TOA)) in.valid = false;
                 break;
             case CHARGES:
@@ -245,8 +246,9 @@ final class Tracker
                 in.evidence = level > base && (r.item.isEmpty() || signals.uses.containsKey(r.item)
                     || (r.item.startsWith("dragon ") && tick - signals.spec <= 8 && in.present));
                 int delta = Math.max(0, level - base);
-                int peak = signals.peaks.merge(r.id, delta, Math::max);
-                in.value = o.percentage ? (peak > 0 ? delta * 100 / peak : 0) : o.limit == 0 ? delta : level;
+                if (!r.item.isEmpty() && !in.present) signals.peaks.remove(r.id);
+                int peak = !r.item.isEmpty() && !in.present ? 0 : signals.peaks.merge(r.id, delta, Math::max);
+                in.value = o.percentage ? (peak > 0 ? (delta * 100 + peak - 1) / peak : 0) : o.limit == 0 ? delta : level;
                 in.detail = o.percentage ? in.value + "%" : Integer.toString(level);
                 if (delta == 0) signals.peaks.remove(r.id);
                 break;
@@ -254,7 +256,7 @@ final class Tracker
                 timer(r, in);
                 break;
             default:
-                other(r, in, level);
+                other(r, o, in, level);
         }
         return in;
     }
@@ -353,7 +355,7 @@ final class Tracker
             in.seconds = (int)Math.ceil(signals.remaining(r.title,tick) * 0.6);
     }
 
-    void other(Rule r, Input in, int level)
+    void other(Rule r, Options o, Input in, int level)
     {
         if (r.group.equals("Random events"))
         {
@@ -370,6 +372,11 @@ final class Tracker
         boolean placed = var(DROPCANNON) == 4;
         switch (r.title)
         {
+            case "Prayer depleted":
+                if (client.getBoostedSkillLevel(Skill.PRAYER) > 0) signals.end.remove(r.title);
+                in.value = signals.remaining(r.title,tick);
+                in.detail = "0 points";
+                break;
             case "Prayer": case "Hitpoints": in.value = level; break;
             case "Energy restored": case "Run energy": in.value = energy; break;
             case "Special attack": in.value = lastSpec / 10; in.detail = in.value + "%"; break;
@@ -384,7 +391,11 @@ final class Tracker
                     if (s != Skill.HITPOINTS && s != Skill.PRAYER && client.getBoostedSkillLevel(s) < client.getRealSkillLevel(s))
                     { in.value = 1; in.detail = s.getName(); break; }
                 break;
-            case "Cannon empty": in.value = placed && var(ROCKTHROWER) == 0 && bit(MCANNON_DECAYED) == 0 ? 1 : 0; break;
+            case "Cannon empty":
+                int balls = var(ROCKTHROWER);
+                in.value = placed && balls <= o.limit && bit(MCANNON_DECAYED) == 0 ? (balls == 0 ? 1 : 2) : 0;
+                in.detail = balls + " left";
+                break;
             case "Cannon low": in.value = var(ROCKTHROWER); in.valid = placed && in.value > 0 && bit(MCANNON_DECAYED) == 0; break;
             case "Repair cannon": in.value = placed ? bit(MCANNON_DECAYED) : 0; break;
             case "Task remaining": in.value = previousTask; in.valid = previousTask > 0; break;

@@ -59,6 +59,14 @@ final class Preferences
                 Options o = gson.fromJson(raw, Options.class);
                 if (o != null && o.style != null && o.file != null && o.message != null)
                 {
+                    if (o.flashMillis == 0)
+                    {
+                        o.flashRgb = o.colour;
+                        o.flashStrength = 30;
+                        o.flashMillis = 900;
+                        o.flashWidth = 6;
+                    }
+                    if (o.flashStyle == null) o.flashStyle = o.flash ? SmartRemindersConfig.FlashStyle.FULL : SmartRemindersConfig.FlashStyle.BORDER;
                     if (!raw.contains("\"pulse\"")) o.pulse = true;
                     o.limit = Math.min(r.max, Math.max(r.title.equals("Special attack") ? 1 : 0, o.limit));
                     o.opacity = Math.max(80, Math.min(255, o.opacity));

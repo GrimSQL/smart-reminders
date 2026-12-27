@@ -18,7 +18,11 @@ final class SmartRemindersPanel extends PluginPanel
     private final SmartRemindersPlugin plugin;
     private final Preferences prefs;
     final RulePicker picker;
-    private final JPanel groupActions = new JPanel(new GridLayout(1,2,4,0));
+    private final JPanel groupActions = new JPanel(new BorderLayout(0,4));
+    final JLabel groupState = new JLabel();
+    private final JLabel ruleState = new JLabel();
+    private final JButton enableGroup = button("Enable group",() -> confirmGroup(true));
+    private final JButton disableGroup = button("Disable group",() -> confirmGroup(false));
     private final JPanel sections = new JPanel(new DynamicGridLayout(0,1,0,5));
     private final Set<String> expanded = new HashSet<>(Set.of("Conditions"));
     private JPanel form;
@@ -54,13 +58,22 @@ final class SmartRemindersPanel extends PluginPanel
         syncPause();
         add(actions);
         picker = new RulePicker(plugin, r -> { current = r; edit(); });
-        add(new JLabel("Category"));
+        JLabel groupLabel = new JLabel("Search categories");
+        groupLabel.setFont(FontManager.getRunescapeBoldFont());
+        groupLabel.setForeground(ColorScheme.BRAND_ORANGE);
+        groupLabel.setLabelFor(picker.category.input);
+        add(groupLabel);
         JPanel categories = new JPanel(new BorderLayout(0,5));
         categories.setOpaque(false);
         categories.add(picker.category,BorderLayout.CENTER);
         groupActions.setOpaque(false);
-        groupActions.add(button("Enable group",() -> confirmGroup(true)));
-        groupActions.add(button("Disable group",() -> confirmGroup(false)));
+        groupState.setForeground(Color.WHITE);
+        groupActions.add(groupState,BorderLayout.NORTH);
+        JPanel actionsRow = new JPanel(new GridLayout(1,2,4,0));
+        actionsRow.setOpaque(false);
+        actionsRow.add(enableGroup);
+        actionsRow.add(disableGroup);
+        groupActions.add(actionsRow,BorderLayout.CENTER);
         categories.add(groupActions,BorderLayout.SOUTH);
         add(categories);
         JLabel searchLabel = new JLabel("Search reminders");
@@ -80,7 +93,7 @@ final class SmartRemindersPanel extends PluginPanel
         fuzzy.add(picker.fuzzy,BorderLayout.EAST);
         add(withHelp(fuzzy,"Fuzzy search"));
         add(sections);
-        picker.filter();
+        picker.category.filter();
     }
 
     private void confirmGroup(boolean enabled)
@@ -109,15 +122,30 @@ final class SmartRemindersPanel extends PluginPanel
     @Override public void onActivate()
     {
         refresh();
-        if (picker.category.getSelectedIndex() == 2) picker.filter();
+        if (!picker.grouped()) picker.filter();
     }
 
 
     private static String wrap(String text) { return "<html><body width='148'>" + text + "</body></html>"; }
 
+    private void updateGroup()
+    {
+        groupActions.setVisible(picker.grouped());
+        if (!picker.grouped()) return;
+        java.util.List<Rule> group = picker.groupRules();
+        int total = group.size();
+        long enabled = group.stream().filter(r -> prefs.get(r).enabled).count();
+        groupState.setText((enabled==0 ? "All off" : enabled==total ? "All on" : "Mixed") +
+            "  (" + enabled + " of " + total + " on)");
+        enableGroup.setEnabled(enabled<total);
+        disableGroup.setEnabled(enabled>0);
+    }
+
     private void refresh()
     {
+        updateGroup();
         if (current == null) return;
+        ruleState.setText("Current  " + (o.enabled ? "On" : "Off") + "      Default  " + (current.enabled ? "On" : "Off"));
         String msg = plugin.overlap.hint(current);
         note.setVisible(!msg.isEmpty());
         note.setText(wrap(msg));
@@ -136,9 +164,10 @@ final class SmartRemindersPanel extends PluginPanel
     {
         sections.removeAll();
         form = sections;
-        groupActions.setVisible(picker.category.getSelectedIndex() >= 3);
         if (current == null)
         {
+            updateGroup();
+            picker.input.setToolTipText("Search by name, category or abbreviation.");
             form.add(new JLabel(wrap("No matching rules. Try another category or clear the search.")));
             revalidate();
             repaint();
@@ -146,12 +175,22 @@ final class SmartRemindersPanel extends PluginPanel
         }
         Rule r = current;
         o = prefs.copy(r);
+        String hint = SettingHelp.rule(r);
+        picker.input.setToolTipText(hint);
+        picker.setToolTipText(hint);
+        ruleState.setToolTipText(hint);
+        ruleState.setForeground(Color.WHITE);
+        form.add(ruleState);
         form = section("Conditions");
         if (r.type == Type.STOCK) form.add(new JLabel("Remaining supply"));
         if (r.group.equals("Random events")) form.add(new JLabel(wrap("Only when the visitor targets you.")));
         if (r.type == Type.TIMER && r.ready) form.add(new JLabel("Cooldown ready"));
         if (!picker.input.getText().equals(RulePicker.name(r)))
-            form.add(new JLabel(wrap(RulePicker.name(r))));
+        {
+            JLabel title = new JLabel(wrap(RulePicker.name(r)));
+            title.setToolTipText(hint);
+            form.add(title);
+        }
         check(form,"Enabled",o.enabled,b -> o.enabled=b);
         form.add(note);
         if (r.type == Type.CHARGES)
@@ -183,7 +222,7 @@ final class SmartRemindersPanel extends PluginPanel
         form = section("Delivery");
         check(form,"Show on screen",o.banner,b -> o.banner=b);
         form.add(new JLabel(wrap("Shows a row on the game screen. Multiple reminders stack vertically.")));
-        if (r.type == Type.TIMER || r.type == Type.BOOST)
+        if (r.type == Type.TIMER || r.type == Type.BOOST || r.cannonAmmo())
             check(form,"Pulse alert slowly",o.pulse,b -> o.pulse=b);
         check(form,"Show icon",o.icon,b -> o.icon=b);
         if (r.type == Type.TIMER && (r.scale > 0 || r.title.equals("Thrall") || r.title.equals("Liquid adrenaline")))
@@ -192,7 +231,20 @@ final class SmartRemindersPanel extends PluginPanel
             check(form,"Show timer while active",o.showActive,b -> o.showActive=b);
         }
         check(form,"Highlight item",o.highlight,b -> o.highlight=b);
-        check(form,"Flash screen once",o.flash,b -> o.flash=b);
+        check(form,"Custom screen flash",o.flash,b -> { o.flash=b; if (b) o.suppressFlash=false; });
+        if (!o.flash) check(form,"Ignore global flash",o.suppressFlash,b -> o.suppressFlash=b);
+        else
+        {
+            JComboBox<SmartRemindersConfig.FlashStyle> effects = new JComboBox<>(SmartRemindersConfig.FlashStyle.values());
+            effects.setSelectedItem(o.flashStyle);
+            effects.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+            effects.addActionListener(e -> { o.flashStyle=(SmartRemindersConfig.FlashStyle)effects.getSelectedItem(); save(); });
+            form.add(effects);
+            form.add(button("Flash colour",() -> colour("Flash",o.flashRgb,n -> o.flashRgb=n)));
+            number(form,"Strength (%)",o.flashStrength,1,100,n -> o.flashStrength=n);
+            number(form,"Length (ms)",o.flashMillis,200,3000,n -> o.flashMillis=n);
+            number(form,"Border width (px)",o.flashWidth,1,30,n -> o.flashWidth=n);
+        }
         check(form,"RuneLite notification",o.desktop,b -> o.desktop=b);
         check(form,"Chat message",o.chat,b -> o.chat=b);
         number(form,"Priority (5 high)",o.priority,1,5,n -> o.priority=n);
@@ -208,7 +260,7 @@ final class SmartRemindersPanel extends PluginPanel
         files.add(button("Choose WAV",() -> sounds(false)));
         files.add(button("Open folder",() -> sounds(true)));
         form.add(files);
-        if (picker.category.getSelectedIndex() >= 3)
+        if (picker.grouped())
             form.add(button("Copy sound to group",this::confirmSound));
         number(form,"Volume (%)",o.volume,0,100,n -> o.volume=n);
         form.add(button("Test sound",() -> plugin.audio.play(o.file,o.volume,this::feedback)));
@@ -390,7 +442,7 @@ final class SmartRemindersPanel extends PluginPanel
         line.add(text, BorderLayout.CENTER);
         line.add(b, BorderLayout.EAST);
         b.setOpaque(false);
-        b.addActionListener(e -> { change.accept(b.isSelected()); save(); if (name.startsWith("Use %")) edit(); });
+        b.addActionListener(e -> { change.accept(b.isSelected()); save(); if (name.startsWith("Use %") || name.equals("Custom screen flash")) edit(); });
         p.add(withHelp(line,name));
     }
 

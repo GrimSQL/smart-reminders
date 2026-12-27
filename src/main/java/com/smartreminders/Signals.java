@@ -28,6 +28,8 @@ final class Signals
     void message(String line, int tick, int magic, Inventory bag, List<Rule> rules)
     {
         String m = line.toLowerCase(Locale.ROOT);
+        if (m.startsWith("you have run out of prayer points"))
+            end.put("Prayer depleted",tick + 14);
         if (m.equals("the sire has been disorientated temporarily.")) end.put("Abyssal Sire stun",tick+46);
         if (m.contains("a power-up has spawned:"))
             for (String power : new String[]{"Power surge","Recurrent damage","Zapper","Ultimate force"})

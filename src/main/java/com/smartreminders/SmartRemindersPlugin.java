@@ -39,6 +39,10 @@ public class SmartRemindersPlugin extends Plugin
     @Inject private ConfigManager config;
     @Inject private PluginManager plugins;
     @Inject private KeyManager keys;
+    @Inject private net.runelite.client.input.MouseManager mouse;
+    @Inject @javax.inject.Named("developerMode") boolean developerMode;
+    private String divineStatus = "";
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(SmartRemindersPlugin.class);
     @Inject private SmartRemindersConfig settings;
     @Inject private Notifier notifier;
     final Catalogue catalogue = new Catalogue();
@@ -57,8 +61,9 @@ public class SmartRemindersPlugin extends Plugin
     volatile Rule preview;
     private Rule example;
     private int previewEnd, rotation;
-    int page, flashColour;
-    long flashUntil;
+    int page;
+    volatile ScreenFlash effect;
+    final java.util.Queue<Alert> dismissed = new java.util.concurrent.ConcurrentLinkedQueue<>();
 
     private final HotkeyListener pause = new HotkeyListener(() -> settings.pauseKey())
     {
@@ -82,6 +87,7 @@ public class SmartRemindersPlugin extends Plugin
         outlines = new SmartRemindersOverlay.Items(this);
         flash = new SmartRemindersOverlay.Flash(this);
         overlays.add(stack);
+        mouse.registerMouseListener(stack.clicks);
         overlays.add(outlines);
         overlays.add(flash);
         keys.registerKeyListener(pause);
@@ -91,6 +97,7 @@ public class SmartRemindersPlugin extends Plugin
     @Override protected void shutDown()
     {
         toolbar.removeNavigation(button);
+        mouse.unregisterMouseListener(stack.clicks);
         overlays.remove(stack);
         overlays.remove(outlines);
         overlays.remove(flash);
@@ -105,7 +112,9 @@ public class SmartRemindersPlugin extends Plugin
         visible = highlights = List.of();
         example = preview = null;
         rotation = page = 0;
-        flashUntil = 0;
+        effect = null;
+        divineStatus = "";
+        dismissed.clear();
         audio.clear();
     }
 
@@ -116,6 +125,7 @@ public class SmartRemindersPlugin extends Plugin
         {
             visible = highlights = List.of();
             audio.clear();
+            effect = null;
         }
         SwingUtilities.invokeLater(panel::syncPause);
     }
@@ -210,11 +220,8 @@ public class SmartRemindersPlugin extends Plugin
         if (o.desktop) notifier.notify(text);
         if (o.chat) client.addChatMessage(ChatMessageType.CONSOLE, "", Text.escapeJagex(text), null);
         if (o.sound) audio.play(o.file,o.volume,msg -> { if (!msg.equals("Sound played")) panel.feedback(msg); });
-        if (o.flash && System.nanoTime() >= flashUntil)
-        {
-            flashColour = o.colour;
-            flashUntil = System.nanoTime() + 350000000L;
-        }
+        long now = System.nanoTime();
+        if (effect == null || !effect.active(now)) effect = ScreenFlash.create(o,settings,now);
     }
 
     @Subscribe public void onGameTick(GameTick e)
@@ -229,14 +236,35 @@ public class SmartRemindersPlugin extends Plugin
         Rule.Area before = tracker.area;
         tracker.sample();
         if (before != tracker.area || tracker.banking) audio.clear();
-        if (before != tracker.area) { preview = example = null; flashUntil = 0; }
+        if (before != tracker.area) { preview = example = null; effect = null; dismissed.clear(); }
+        Alert clicked;
+        while ((clicked = dismissed.poll()) != null)
+        {
+            if (clicked.rule == example && "Preview".equals(clicked.detail)) example = null;
+            else tracker.engine.dismiss(clicked);
+        }
         if (paused) return;
         List<Alert> alerts = new ArrayList<>(), banners = new ArrayList<>(), marks = new ArrayList<>();
         for (Rule r : catalogue.rules)
         {
             Options o = prefs.get(r);
             if (!o.enabled) { tracker.engine.forget(r); continue; }
-            Alert a = tracker.engine.update(r,o,tracker.read(r,o),tracker.tick);
+            Input input = tracker.read(r,o);
+            if (r.title.equals("Cannon low") && input.valid)
+            {
+                Options critical = prefs.get(catalogue.cannonEmpty);
+                if (critical.enabled && input.value <= critical.limit) input.valid = false;
+            }
+            Alert a = tracker.engine.update(r,o,input,tracker.tick);
+            if (developerMode && r.bit == net.runelite.api.gameval.VarbitID.DIVINECOMBAT_POTION_TIME)
+            {
+                String status = "carried=" + input.present + " boosted=" + (input.value > 0) +
+                    " allowed=" + input.allowed + " weapon=" + Tracker.weapon(tracker.bag.weapon) +
+                    " cannon=" + (tracker.var(net.runelite.api.gameval.VarPlayerID.DROPCANNON) == 4) +
+                    " row=" + (a == null || !o.banner ? "hidden" : a.passive ? "timer" : input.value > 0 ? "early" : "due");
+                if (!status.equals(divineStatus)) LOG.info("Divine combat {}",status);
+                divineStatus = status;
+            }
             if (a != null) alerts.add(a);
         }
         alerts.sort(Comparator.comparingInt((Alert a) -> -a.options.priority).thenComparingInt(a -> a.start));
@@ -251,6 +279,7 @@ public class SmartRemindersPlugin extends Plugin
             example = preview;
             preview = null;
             previewEnd = tracker.tick + 10;
+            effect = ScreenFlash.create(prefs.get(example),settings,System.nanoTime());
         }
         if (example != null && tracker.tick < previewEnd)
         {
