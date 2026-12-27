@@ -1,6 +1,7 @@
 package com.smartreminders;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonObject;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import net.runelite.client.config.ConfigManager;
@@ -11,6 +12,9 @@ final class Preferences
     static final String GROUP = "smartreminders";
     private final ConfigManager config;
     private final Gson gson = new Gson();
+    private static final Set<String> FLASH_FIELDS = Set.of("flash","flashRgb","flashWidth","flashStrength","flashMillis","flashStyle");
+    private final Map<String, JsonObject> overrides = new ConcurrentHashMap<>();
+    private JsonObject global = new JsonObject();
     private final Map<String, Options> cache = new ConcurrentHashMap<>();
     volatile int rows = 5, menuRows = 8;
     volatile boolean hints = true;
@@ -18,8 +22,10 @@ final class Preferences
 
     Preferences(ConfigManager config) { this.config = config; reload(); }
 
-    void reload()
+    synchronized void reload()
     {
+        overrides.clear();
+        global = read(GLOBAL);
         cache.clear();
         readGeneral();
     }
@@ -42,12 +48,81 @@ final class Preferences
     }
 
 
+    private JsonObject fields(Options options)
+    {
+        return gson.toJsonTree(options).getAsJsonObject();
+    }
+
+    private JsonObject read(Rule r)
+    {
+        JsonObject result = new JsonObject();
+        if (config == null) return result;
+        String raw = config.getConfiguration(GROUP,r.id);
+        if (raw == null) return result;
+        try
+        {
+            JsonObject stored = gson.fromJson(raw,JsonObject.class);
+            if (stored.has("overrides")) return stored.getAsJsonObject("overrides");
+            // Migrate old snapshots without locking untouched fields to their former values.
+            JsonObject defaults = fields(new Options(r));
+            fields(decode(r,raw)).entrySet().forEach(e -> {
+                if (!e.getValue().equals(defaults.get(e.getKey()))) result.add(e.getKey(),e.getValue());
+            });
+        }
+        catch (RuntimeException ignored) { return new JsonObject(); }
+        return result;
+    }
+
+    private JsonObject baseline(Rule r)
+    {
+        JsonObject base = fields(new Options(r));
+        if (r != GLOBAL) global.entrySet().forEach(e -> {
+            String key = e.getKey();
+            if (key.equals("inventory") && r.item.isEmpty()) return;
+            if (key.equals("previous") && r.type != Type.TIMER && r.type != Type.BOOST && r.type != Type.STOCK) return;
+            if (key.equals("runes") && r.book < 0) return;
+            base.add(key,e.getValue());
+        });
+        return base;
+    }
+
     Options get(Rule r)
     {
-        return cache.computeIfAbsent(r.id, key -> {
-            String raw = config == null ? null : config.getConfiguration(GROUP, key);
-            return decode(r, raw);
-        });
+        Options cached = cache.get(r.id);
+        if (cached != null) return cached;
+        synchronized (this)
+        {
+            return cache.computeIfAbsent(r.id, key -> {
+                JsonObject values = baseline(r);
+                JsonObject changes = r == GLOBAL ? global : overrides.computeIfAbsent(key,k -> read(r));
+                changes.entrySet().forEach(e -> values.add(e.getKey(),e.getValue()));
+                return decode(r,values.toString());
+            });
+        }
+    }
+
+    void readFlash(Options o)
+    {
+        if (config == null) return;
+        SmartRemindersConfig settings = config.getConfig(SmartRemindersConfig.class);
+        if (settings == null) return;
+        o.flash = settings.flashAll();
+        o.flashRgb = settings.flashRgb().getRGB() & 0xffffff;
+        o.flashStyle = settings.flashStyle();
+        o.flashWidth = settings.flashWidth();
+        o.flashStrength = settings.flashStrength();
+        o.flashMillis = settings.flashMillis();
+    }
+
+    private void saveFlash(Options o)
+    {
+        if (config == null) return;
+        config.setConfiguration(GROUP,"flashAll",o.flash);
+        config.setConfiguration(GROUP,"flashRgb",new java.awt.Color(o.flashRgb));
+        config.setConfiguration(GROUP,"flashStyle",o.flashStyle);
+        config.setConfiguration(GROUP,"flashStrength",o.flashStrength);
+        config.setConfiguration(GROUP,"flashMillis",o.flashMillis);
+        config.setConfiguration(GROUP,"flashWidth",o.flashWidth);
     }
 
     Options decode(Rule r, String raw)
@@ -83,10 +158,43 @@ final class Preferences
 
     Options copy(Rule r) { return decode(r, gson.toJson(get(r))); }
 
-    void save(Rule r, Options o)
+    synchronized void save(Rule r, Options o)
     {
-        String json = gson.toJson(o);
-        cache.put(r.id, decode(r, json));
-        if (config != null) config.setConfiguration(GROUP, r.id, json);
+        if (r == GLOBAL) saveFlash(o);
+        JsonObject previous = fields(get(r));
+        JsonObject values = fields(o);
+        JsonObject base = baseline(r);
+        JsonObject changes = r == GLOBAL ? global : overrides.get(r.id);
+        values.entrySet().forEach(e -> {
+            String key = e.getKey();
+            if (r == GLOBAL && FLASH_FIELDS.contains(key)) return;
+            if (e.getValue().equals(previous.get(key))) return;
+            if (r != GLOBAL && e.getValue().equals(base.get(key))) changes.remove(key);
+            else changes.add(key,e.getValue());
+        });
+        store(r,changes);
+    }
+
+    synchronized void reset(Rule r)
+    {
+        if (r == GLOBAL) saveFlash(new Options(GLOBAL));
+        store(r,new JsonObject());
+    }
+
+    private void store(Rule r,JsonObject changes)
+    {
+        if (r == GLOBAL)
+        {
+            global = changes;
+            cache.clear();
+        }
+        else
+        {
+            overrides.put(r.id,changes);
+            cache.remove(r.id);
+        }
+        JsonObject data = new JsonObject();
+        data.add("overrides",changes);
+        if (config != null) config.setConfiguration(GROUP,r.id,data.toString());
     }
 }

@@ -128,7 +128,7 @@ final class Catalogue
             add("Raid boosts", "Xeric's aid"+suffix, BOOST, 0, 126).item("Xeric's aid"+suffix).stat(Skill.DEFENCE).in(Area.COX);
         }
         add("Vitals", "Prayer depleted", EVENT, 0, 0).icon(2434).on();
-        add("Vitals", "Prayer", LOW, 15, 126).stat(Skill.PRAYER).icon(2434);
+        add("Vitals", "Prayer", LOW, 15, 126).stat(Skill.PRAYER).icon(2434).on();
         add("Vitals", "Hitpoints", LOW, 30, 150).stat(Skill.HITPOINTS).icon(385);
         add("Vitals", "Run energy", LOW, 20, 100).icon(12625);
         add("Vitals", "Energy restored", HIGH, 100, 100).ready();

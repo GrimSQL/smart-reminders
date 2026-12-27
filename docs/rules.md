@@ -97,7 +97,7 @@
 |Chambers of Xeric|Twisted (+) (CoX)|On|0 / 126|
 |Chambers of Xeric|Xeric's aid (+) (CoX)|On|0 / 126|
 |Vitals|Prayer depleted|On||
-|Vitals|Prayer|Off|15 / 126|
+|Vitals|Prayer|On|15 / 126|
 |Vitals|Hitpoints|Off|30 / 150|
 |Vitals|Run energy|Off|20 / 100|
 |Vitals|Energy restored|Off|100 / 100|
@@ -177,11 +177,11 @@
 |Potions|Ranging potion|On|70% remaining|
 |Potions|Bastion potion|On|70% remaining|
 |Potions|Armadyl brew|On|70% remaining|
-|Potions|Magic potion|On|0 / 126|
-|Potions|Battlemage potion|On|0 / 126|
-|Potions|Ancient brew|On|0 / 126|
-|Potions|Forgotten brew|On|0 / 126|
-|Potions|Magic essence|On|0 / 126|
+|Potions|Magic potion|On|70% remaining|
+|Potions|Battlemage potion|On|70% remaining|
+|Potions|Ancient brew|On|70% remaining|
+|Potions|Forgotten brew|On|70% remaining|
+|Potions|Magic essence|On|70% remaining|
 |Potions|Agility potion|On|0 / 126|
 |Boosts|Summer pie|Off|0 / 126|
 |Boosts|Admiral pie|Off|0 / 126|

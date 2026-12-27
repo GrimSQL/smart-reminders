@@ -25,6 +25,8 @@ final class SettingHelp
                     default: description = r.group.equals("Random events") ? "Notify only when this visitor targets you." : "Notify when this event is detected.";
                 }
         }
+        if (r.title.startsWith("Divine ") && r.type == Rule.Type.TIMER)
+            description = "Lasts five minutes. Uses the in-game effect timer, independent of the current level boost.";
         return "<html><body width='155'><b>" + RulePicker.name(r) + "</b><br>" + RulePicker.group(r) +
             "<br>" + description + "<br>Default " + (r.enabled ? "On" : "Off") + "</body></html>";
     }
@@ -65,6 +67,8 @@ final class SettingHelp
             case "Show seconds": return "Show seconds remaining during the early warning. Turn off to display Soon.";
             case "Show timer while active": return "Display a quiet countdown before the warning. It does not send an extra notification.";
             case "Highlight item": return "Highlight the matching item in your inventory when one is available.";
+            case "Match activity": return "Use each rule's activity filter, such as melee or thieving, where available.";
+            case "Flash for all reminders": return "Apply a screen flash to all notifications unless the rule has a custom flash or ignores it.";
             case "Custom screen flash": return "Use this rule's flash instead of the global style. Try Preview stack in game to test it.";
             case "Ignore global flash": return "Keep this rule quiet visually even when Flash for all reminders is on.";
             case "Strength (%)": return "Adjust the flash intensity. The full-screen tint is capped so the game stays visible.";

@@ -97,7 +97,9 @@ public class PlaytestTest
         assertNull(sample(r,o));
         assertEquals("70%",sample(r,o).detail);
         assertTrue(rule("Divine ranging potion").enabled);
-        assertFalse(new Options(rule("Magic potion")).percentage);
+        assertTrue(new Options(rule("Magic potion")).percentage);
+        assertEquals(70,new Options(rule("Magic potion")).limit);
+        assertTrue(rule("Prayer").enabled);
         for (Rule item : catalogue.rules)
         {
             assertFalse(new Options(item).flash);

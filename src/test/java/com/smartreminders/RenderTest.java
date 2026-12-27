@@ -132,6 +132,10 @@ public class RenderTest
                 assertEquals("Nightmare Zone",picker.category.input.getText());
                 assertEquals(1,picker.groupRules().stream().filter(r -> r.title.equals("Overload")).count());
                 picker.category.setSelectedItem("All reminders");
+                picker.input.setText("spec");
+                assertEquals("Special attack",picker.list.getSelectedValue().title);
+                picker.input.setText("divine scb");
+                assertEquals("Divine super combat potion",picker.list.getSelectedValue().title);
                 picker.input.setText("scb");
                 assertEquals("Super combat potion",picker.list.getSelectedValue().title);
                 picker.input.setText("dscp");
@@ -211,6 +215,19 @@ public class RenderTest
                 }
                 assertTrue(namePixels > 5 && states > 5);
                 ImageIO.write(dropdown,"png",new File(dir,"dropdown.png"));
+                assertTrue(findButton(panel,"Preview stack").getToolTipText().contains("six seconds"));
+                assertTrue(findButton(panel,"Restore rule defaults").getToolTipText().contains("only"));
+                findButton(panel,"Global defaults").doClick(0);
+                findButton(panel,"Appearance").doClick(0);
+                panel.setSize(242,panel.getPreferredSize().height);
+                layout(panel);
+                BufferedImage global = new BufferedImage(242,panel.getHeight(),BufferedImage.TYPE_INT_RGB);
+                Graphics2D gg = global.createGraphics();
+                panel.printAll(gg);
+                gg.dispose();
+                ImageIO.write(global,"png",new File(dir,"global.png"));
+                findButton(panel,"Back to reminders").doClick(0);
+                assertNotNull(findButton(panel,"Restore rule defaults"));
             }
             catch(Exception e) { throw new RuntimeException(e); }
         });

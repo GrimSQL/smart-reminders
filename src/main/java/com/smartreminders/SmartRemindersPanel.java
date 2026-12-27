@@ -21,6 +21,10 @@ final class SmartRemindersPanel extends PluginPanel
     private final JPanel groupActions = new JPanel(new BorderLayout(0,4));
     final JLabel groupState = new JLabel();
     private final JLabel ruleState = new JLabel();
+    private final JLabel factory = new JLabel();
+    private final JPanel filters = new JPanel(new DynamicGridLayout(0,1,0,5));
+    private final JButton defaults = button("Global defaults",this::toggleDefaults);
+    private boolean globalMode;
     private final JButton enableGroup = button("Enable group",() -> confirmGroup(true));
     private final JButton disableGroup = button("Disable group",() -> confirmGroup(false));
     private final JPanel sections = new JPanel(new DynamicGridLayout(0,1,0,5));
@@ -57,12 +61,16 @@ final class SmartRemindersPanel extends PluginPanel
         pause.addActionListener(e -> { plugin.toggle(); syncPause(); });
         syncPause();
         add(actions);
-        picker = new RulePicker(plugin, r -> { current = r; edit(); });
+        add(defaults);
+        defaults.setToolTipText(wrap("Set shared options for all reminders. Change any setting on a reminder to override it."));
+        filters.setOpaque(false);
+        add(filters);
+        picker = new RulePicker(plugin, r -> { if (!globalMode) { current = r; edit(); } });
         JLabel groupLabel = new JLabel("Search categories");
         groupLabel.setFont(FontManager.getRunescapeBoldFont());
         groupLabel.setForeground(ColorScheme.BRAND_ORANGE);
         groupLabel.setLabelFor(picker.category.input);
-        add(groupLabel);
+        filters.add(groupLabel);
         JPanel categories = new JPanel(new BorderLayout(0,5));
         categories.setOpaque(false);
         categories.add(picker.category,BorderLayout.CENTER);
@@ -75,13 +83,13 @@ final class SmartRemindersPanel extends PluginPanel
         actionsRow.add(disableGroup);
         groupActions.add(actionsRow,BorderLayout.CENTER);
         categories.add(groupActions,BorderLayout.SOUTH);
-        add(categories);
+        filters.add(categories);
         JLabel searchLabel = new JLabel("Search reminders");
         searchLabel.setFont(FontManager.getRunescapeBoldFont());
         searchLabel.setForeground(ColorScheme.BRAND_ORANGE);
         searchLabel.setLabelFor(picker.input);
-        add(searchLabel);
-        add(picker);
+        filters.add(searchLabel);
+        filters.add(picker);
         JPanel fuzzy = new JPanel(new BorderLayout());
         fuzzy.setOpaque(false);
         JLabel hint = new JLabel("Fuzzy search (allow typos)");
@@ -91,9 +99,28 @@ final class SmartRemindersPanel extends PluginPanel
         });
         fuzzy.add(hint,BorderLayout.CENTER);
         fuzzy.add(picker.fuzzy,BorderLayout.EAST);
-        add(withHelp(fuzzy,"Fuzzy search"));
+        filters.add(withHelp(fuzzy,"Fuzzy search"));
         add(sections);
         picker.category.filter();
+    }
+
+    private void toggleDefaults()
+    {
+        globalMode = !globalMode;
+        defaults.setText(globalMode ? "Back to reminders" : "Global defaults");
+        if (globalMode)
+        {
+            remove(filters);
+            current = GLOBAL;
+            edit();
+        }
+        else
+        {
+            add(filters,getComponentCount()-1);
+            picker.filter();
+        }
+        revalidate();
+        repaint();
     }
 
     private void confirmGroup(boolean enabled)
@@ -145,7 +172,10 @@ final class SmartRemindersPanel extends PluginPanel
     {
         updateGroup();
         if (current == null) return;
-        ruleState.setText("Current  " + (o.enabled ? "On" : "Off") + "      Default  " + (current.enabled ? "On" : "Off"));
+        if (globalMode) { revalidate(); return; }
+        ruleState.setText(o.enabled ? "Enabled" : "Disabled");
+        ruleState.setForeground(o.enabled ? new Color(0x83dcaa) : Color.LIGHT_GRAY);
+        factory.setText("Default: " + (current.enabled ? "Enabled" : "Disabled"));
         String msg = plugin.overlap.hint(current);
         note.setVisible(!msg.isEmpty());
         note.setText(wrap(msg));
@@ -175,12 +205,45 @@ final class SmartRemindersPanel extends PluginPanel
         }
         Rule r = current;
         o = prefs.copy(r);
+        if (globalMode)
+        {
+            prefs.readFlash(o);
+            JLabel title = new JLabel("Global defaults");
+            title.setFont(FontManager.getRunescapeBoldFont());
+            title.setForeground(ColorScheme.BRAND_ORANGE);
+            form.add(title);
+            form.add(new JLabel(wrap("Shared by all reminders. Individual changes take priority. Thresholds, text and enabled status stay local.")));
+            form = section("Conditions");
+            number(form,"Warn early (s)",o.warn,0,1800,n -> o.warn=n);
+            check(form,"Only in combat",o.combat,b -> o.combat=b);
+            check(form,"Hide when idle",o.idleHide,b -> o.idleHide=b);
+            number(form,"Idle timeout (s)",o.idle,1,3600,n -> o.idle=n);
+            check(form,"Hide at bank",o.bank,b -> o.bank=b);
+            check(form,"Last dose notice",o.lastDose,b -> o.lastDose=b);
+            check(form,"Check key runes",o.runes,b -> o.runes=b);
+            check(form,"Match activity",o.match,b -> o.match=b);
+            check(form,"Require item",o.inventory,b -> o.inventory=b);
+            check(form,"Require previous use",o.previous,b -> o.previous=b);
+        }
+        else editRule(r);
+        editCommon(r);
+    }
+
+    private void editRule(Rule r)
+    {
         String hint = SettingHelp.rule(r);
         picker.input.setToolTipText(hint);
         picker.setToolTipText(hint);
         ruleState.setToolTipText(hint);
-        ruleState.setForeground(Color.WHITE);
-        form.add(ruleState);
+        JPanel status = new JPanel(new BorderLayout(6,0));
+        status.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+        status.setBorder(BorderFactory.createEmptyBorder(5,6,5,6));
+        ruleState.setFont(FontManager.getRunescapeBoldFont());
+        factory.setForeground(Color.LIGHT_GRAY);
+        factory.setToolTipText("The original setting for this reminder. Your current choice is on the left.");
+        status.add(ruleState,BorderLayout.WEST);
+        status.add(factory,BorderLayout.EAST);
+        form.add(status);
         form = section("Conditions");
         if (r.type == Type.STOCK) form.add(new JLabel("Remaining supply"));
         if (r.group.equals("Random events")) form.add(new JLabel(wrap("Only when the visitor targets you.")));
@@ -219,21 +282,25 @@ final class SmartRemindersPanel extends PluginPanel
         if (java.util.Set.of("Thrall","Death charge","Mark of Darkness","Vengeance","Magic imbue","Ward of Arceuus","Shadow veil").contains(r.title)) check(form,"Check key runes",o.runes,b -> o.runes=b);
         if (r.type == Type.TIMER || r.type == Type.BOOST || r.type == Type.STOCK)
             check(form,"Require previous use",o.previous,b -> o.previous=b);
+    }
+
+    private void editCommon(Rule r)
+    {
         form = section("Delivery");
         check(form,"Show on screen",o.banner,b -> o.banner=b);
         form.add(new JLabel(wrap("Shows a row on the game screen. Multiple reminders stack vertically.")));
         if (r.type == Type.TIMER || r.type == Type.BOOST || r.cannonAmmo())
             check(form,"Pulse alert slowly",o.pulse,b -> o.pulse=b);
         check(form,"Show icon",o.icon,b -> o.icon=b);
-        if (r.type == Type.TIMER && (r.scale > 0 || r.title.equals("Thrall") || r.title.equals("Liquid adrenaline")))
+        if (globalMode || r.type == Type.TIMER && (r.scale > 0 || r.title.equals("Thrall") || r.title.equals("Liquid adrenaline")))
         {
             check(form,"Show seconds",o.countdown,b -> o.countdown=b);
             check(form,"Show timer while active",o.showActive,b -> o.showActive=b);
         }
         check(form,"Highlight item",o.highlight,b -> o.highlight=b);
-        check(form,"Custom screen flash",o.flash,b -> { o.flash=b; if (b) o.suppressFlash=false; });
-        if (!o.flash) check(form,"Ignore global flash",o.suppressFlash,b -> o.suppressFlash=b);
-        else
+        check(form,globalMode ? "Flash for all reminders" : "Custom screen flash",o.flash,b -> { o.flash=b; if (b) o.suppressFlash=false; });
+        if (!o.flash && !globalMode) check(form,"Ignore global flash",o.suppressFlash,b -> o.suppressFlash=b);
+        if (o.flash)
         {
             JComboBox<SmartRemindersConfig.FlashStyle> effects = new JComboBox<>(SmartRemindersConfig.FlashStyle.values());
             effects.setSelectedItem(o.flashStyle);
@@ -253,21 +320,22 @@ final class SmartRemindersPanel extends PluginPanel
         form.add(new JLabel(wrap("Repeat 0 sends one alert per phase. Show for 0 keeps it visible until resolved.")));
         form = section("Sound");
         check(form,"Custom WAV",o.sound,b -> o.sound=b);
-        form.add(new JLabel(wrap("Sound for " + RulePicker.name(r))));
+        form.add(new JLabel(wrap(globalMode ? "Default sound for all reminders" : "Sound for " + RulePicker.name(r))));
         field(".runelite/notifications/",o.file,v -> o.file=v);
         JPanel files = new JPanel(new GridLayout(1,2,4,0));
         files.setOpaque(false);
         files.add(button("Choose WAV",() -> sounds(false)));
         files.add(button("Open folder",() -> sounds(true)));
         form.add(files);
-        if (picker.grouped())
+        if (!globalMode && picker.grouped())
             form.add(button("Copy sound to group",this::confirmSound));
         number(form,"Volume (%)",o.volume,0,100,n -> o.volume=n);
         form.add(button("Test sound",() -> plugin.audio.play(o.file,o.volume,this::feedback)));
         feedback.setText("");
         form.add(feedback);
         form = section("Appearance");
-        field("Custom text",o.message,v -> o.message=v);
+        form.add(new JLabel(globalMode ? "Default reminder design" : "Reminder design"));
+        if (!globalMode) field("Custom text",o.message,v -> o.message=v);
         JComboBox<Style> styles = new JComboBox<>(Style.values());
         styles.setBackground(ColorScheme.DARKER_GRAY_COLOR);
         styles.setSelectedItem(o.style);
@@ -281,8 +349,17 @@ final class SmartRemindersPanel extends PluginPanel
             number(form,"Font size",o.size,11,22,n -> o.size=n);
             number(form,"Opacity",o.opacity,80,255,n -> o.opacity=n);
         }
-        sections.add(button("Preview stack",() -> plugin.preview = current));
-        sections.add(button("Restore rule defaults",() -> { prefs.save(current, new Options(current)); edit(); }));
+        JButton preview = button("Preview stack",() -> plugin.preview = current);
+        preview.setToolTipText(wrap("Show a sample row on the game screen for about six seconds, including any configured flash. No sound or chat message is sent."));
+        sections.add(preview);
+        JButton restore = button(globalMode ? "Restore global defaults" : "Restore rule defaults",() -> {
+            prefs.reset(current);
+            edit();
+        });
+        restore.setToolTipText(wrap(globalMode ?
+            "Remove shared overrides. Individual reminder changes are preserved." :
+            "Reset this reminder only. Restore its original enabled status and thresholds. Shared settings will follow Global defaults again."));
+        sections.add(restore);
         refresh();
         repaint();
     }
@@ -337,7 +414,7 @@ final class SmartRemindersPanel extends PluginPanel
     }
 
     void feedback(String msg) { SwingUtilities.invokeLater(() -> feedback.setText(wrap(msg))); }
-    void reload() { picker.fuzzy.setSelected(prefs.fuzzy); picker.filter(); syncPause(); }
+    void reload() { picker.fuzzy.setSelected(prefs.fuzzy); picker.filter(); if (globalMode) edit(); syncPause(); }
 
     private void colour(String name, int rgb, IntConsumer update)
     {
@@ -442,7 +519,7 @@ final class SmartRemindersPanel extends PluginPanel
         line.add(text, BorderLayout.CENTER);
         line.add(b, BorderLayout.EAST);
         b.setOpaque(false);
-        b.addActionListener(e -> { change.accept(b.isSelected()); save(); if (name.startsWith("Use %") || name.equals("Custom screen flash")) edit(); });
+        b.addActionListener(e -> { change.accept(b.isSelected()); save(); if (name.startsWith("Use %") || name.equals("Custom screen flash") || name.equals("Flash for all reminders")) edit(); });
         p.add(withHelp(line,name));
     }
 

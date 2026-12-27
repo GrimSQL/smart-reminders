@@ -8,7 +8,8 @@ final class Rule
     enum Type { TIMER, LOW, HIGH, BOOST, CHARGES, STOCK, EVENT }
     enum Activity { ANY, COMBAT, MELEE, MAGIC, RANGED, THIEVING, RUNNING, SKILL }
     enum Area { ANY, TOA, COX, NMZ, OUTSIDE }
-    enum Style { DEFAULT, COMPACT, PARCHMENT, BOLD, CUSTOM }
+    enum Style { DEFAULT, COMPACT, PARCHMENT, BOLD, MINIMAL, CUSTOM }
+    static final Rule GLOBAL = new Rule("Global","Defaults",Type.TIMER,0,0);
 
     final String id, group, title;
     final Type type;
@@ -68,7 +69,7 @@ final class Rule
                 (r.group.equals("Boosts") && r.activity != Activity.SKILL && !r.item.startsWith("dragon ")))
                 previous = false;
             limit = r.threshold;
-            if (r.potionBoost() && (r.activity == Activity.MELEE || r.activity == Activity.RANGED))
+            if (r.potionBoost() && (r.activity == Activity.MELEE || r.activity == Activity.RANGED || r.activity == Activity.MAGIC))
             {
                 percentage = true;
                 limit = 70;

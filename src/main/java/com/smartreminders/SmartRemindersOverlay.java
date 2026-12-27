@@ -99,6 +99,7 @@ final class SmartRemindersOverlay extends Overlay
         {
             Options o = alert.options;
             boolean compact = o.style == Style.COMPACT, paper = o.style == Style.PARCHMENT;
+            boolean minimal = o.style == Style.MINIMAL;
             boolean bold = o.style == Style.BOLD, custom = o.style == Style.CUSTOM;
             int size = custom ? o.size : compact ? 12 : bold ? 16 : 14;
             Color bg = custom ? new Color(o.background) : ColorScheme.DARKER_GRAY_COLOR;
@@ -107,7 +108,7 @@ final class SmartRemindersOverlay extends Overlay
             Font label = new Font(paper ? Font.SERIF : Font.SANS_SERIF, Font.BOLD, size);
             Font value = new Font(Font.SANS_SERIF, Font.BOLD, Math.max(11, size - 1));
             FontMetrics metrics = g.getFontMetrics(label);
-            int x = o.icon ? (compact ? 30 : 41) : 13;
+            int x = o.icon && !minimal ? (compact ? 30 : 41) : 13;
             int valueWidth = g.getFontMetrics(value).stringWidth(alert.detail);
             int width = w - x - 12;
             String name = alert.text;
@@ -115,12 +116,12 @@ final class SmartRemindersOverlay extends Overlay
             while (metrics.stringWidth(name) > width && name.length() > 1)
                 name = name.substring(0, name.length() - 2) + "…";
             int line = metrics.getHeight();
-            int h = line + (compact ? 8 : 18) + (wrap ? line : 0);
+            int h = line + (minimal ? 5 : compact ? 8 : 18) + (wrap ? line : 0);
             if (hits != null) hits.add(new Hit(alert,new Rectangle(0,y,w,h)));
             int radius = paper ? 3 : compact ? 4 : 10;
             g.setColor(new Color(0,0,0,110));
             g.fillRoundRect(1, y + 2, w, h, radius, radius);
-            g.setColor(new Color(bg.getRed(), bg.getGreen(), bg.getBlue(), custom ? o.opacity : 255));
+            g.setColor(new Color(bg.getRed(), bg.getGreen(), bg.getBlue(), custom ? o.opacity : minimal ? 178 : 255));
             g.fillRoundRect(0,y,w,h,radius,radius);
             if (o.pulse && !alert.passive && (alert.rule.type == Type.TIMER || alert.rule.type == Type.BOOST || alert.rule.cannonAmmo()))
             {
@@ -132,8 +133,9 @@ final class SmartRemindersOverlay extends Overlay
                 g.drawRoundRect(0,y,w-1,h-1,radius,radius);
             }
             g.setColor(accent);
-            g.fillRoundRect(1, y + 4, bold ? 5 : 3, h - 8, 3,3);
-            if (o.icon)
+            if (minimal) g.fillRect(6,y+h-2,w-12,1);
+            else g.fillRoundRect(1, y + 4, bold ? 5 : 3, h - 8, 3,3);
+            if (o.icon && !minimal)
             {
                 int d = compact ? 19 : 26;
                 BufferedImage icon = image.apply(alert.icon);

@@ -100,16 +100,26 @@ final class RulePicker extends SearchPicker<Rule>
     @Override void filter()
     {
         String mode = category.getSelectedItem();
-        List<List<Rule>> results = List.of(new ArrayList<>(),new ArrayList<>(),new ArrayList<>());
+        List<List<Rule>> results = List.of(new ArrayList<>(),new ArrayList<>(),new ArrayList<>(),new ArrayList<>());
         if (mode != null) for (Rule r : plugin.catalogue.rules)
         {
             if (("Enabled".equals(mode) && !plugin.prefs.get(r).enabled)
                 || ("Disabled".equals(mode) && plugin.prefs.get(r).enabled)
                 || ("Possible duplicates".equals(mode) && plugin.overlap.hint(r).isEmpty())
                 || (grouped() && !group(r).equals(mode))) continue;
-            String aliases = SearchTerms.aliases(r.title) + " " + SearchTerms.aliases(group(r));
-            int rank = SearchTerms.rank(query,name(r)+" "+group(r),aliases,plugin.prefs.fuzzy);
-            if (rank < 3) results.get(rank).add(r);
+            String aliases = SearchTerms.aliases(r.title);
+            int rank = SearchTerms.rank(query,name(r),aliases,false);
+            if (rank == 0 && !query.isEmpty() && !name(r).equalsIgnoreCase(query)
+                && (r.type == Rule.Type.STOCK || r.title.endsWith(" mix")
+                    || !(aliases+" ").startsWith(query.toLowerCase(Locale.ROOT)+" "))) rank = 1;
+            if (rank == 3)
+            {
+                int broad = SearchTerms.rank(query,name(r)+" "+group(r),
+                    aliases+" "+SearchTerms.aliases(group(r)),plugin.prefs.fuzzy);
+                if (broad == 3) continue;
+                rank = broad == 2 ? 3 : 2;
+            }
+            results.get(rank).add(r);
         }
         List<Rule> sorted = new ArrayList<>();
         for (List<Rule> batch : results)
