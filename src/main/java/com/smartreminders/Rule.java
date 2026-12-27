@@ -43,6 +43,7 @@ final class Rule
     static final class Options
     {
         boolean enabled, banner = true, desktop, chat, highlight, sound, flash, lastDose;
+        boolean pulse = true;
         boolean showActive, idleHide, percentage, runes, inventory, previous, match = true, bank = true, combat, icon = true, countdown = true;
         int limit, idle, warn, repeat, duration, volume = 75, priority = 2, colour = 0x54dbc1;
         int background = 0x1e1e1e, foreground = 0xffffff, size = 14, opacity = 255;
@@ -54,6 +55,9 @@ final class Rule
             enabled = r.enabled;
             inventory = !r.item.isEmpty() && r.type != Type.STOCK;
             previous = r.type == Type.TIMER || r.type == Type.BOOST || r.type == Type.STOCK;
+            if ((r.group.equals("Potions") && !r.ready) ||
+                (r.group.equals("Boosts") && r.activity != Activity.SKILL && !r.item.startsWith("dragon ")))
+                previous = false;
             limit = r.threshold;
             idle = r.activity == Activity.THIEVING ? 30 : r.activity == Activity.SKILL ? 60 : 15;
             duration = r.ready || r.type == Type.EVENT ? 8 : 0;

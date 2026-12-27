@@ -6,7 +6,7 @@ final class SettingHelp
     {
         switch (name)
         {
-            case "Smart Reminders": return "Pick a category and search by name. A + marks enabled rules. Changes save automatically. Pause affects all rules. Reset alerts clears tracking without changing your settings.";
+            case "Smart Reminders": return "Pick a category and search by name. On and Off show the status of each rule. Changes save automatically. Pause affects all rules. Reset alerts clears tracking without changing your settings.";
             case "Fuzzy search": return "Find similar spellings and words in any order. Try goadign for Goading potion. Exact text matches come first. Turn off to require the typed phrase in the name or category.";
             case "Stack rows": return "Show 1 to 12 rows at once. Higher priorities appear first. Extra pages rotate every six game ticks. Hold Alt to drag the stack.";
             case "Check other plugins": return "Choose Possible duplicates to see which known plugins may also alert you. Review their settings before turning anything off. This check never changes another plugin.";
@@ -16,10 +16,12 @@ final class SettingHelp
             case "Remaining %": return "With a peak boost of +10, a limit of 30 alerts at +3 or less. Set 0 to wait until the boost runs out.";
             case "Level (0 = base)": return "Use 0 for your normal skill level, or enter an absolute level up to " + r.max + ". For example, 95 alerts at level 95 or lower.";
             case "At or above":
-            case "At or below": return "Alert at this value or " + (r.type == Rule.Type.HIGH ? "higher" : "lower") +
+                if (r.title.equals("Special attack")) return "Alert once when special attack energy reaches or exceeds this percentage. Range 1 to 100. Default 100.";
+                return "Alert at this value or higher. Range 0 to " + r.max + ". Default " + r.threshold + ".";
+            case "At or below": return "Alert at this value or lower" +
                 ". Range 0 to " + r.max + ". Default " + r.threshold + "." +
                 (r.type == Rule.Type.CHARGES ? " Uses the last reported count. Use Check on the item to refresh it." : "");
-            case "Warn early (s)": return "Set 10 for a warning in the final ten seconds and another at expiry. Set 0 for expiry only.";
+            case "Warn early (s)": return "Only affects " + r.title + ". Set 10 for a warning in the final ten seconds and another at expiry. Set 0 for expiry only.";
             case "Only in combat": return "Require recent combat, such as a hit or Hitpoints XP. Idle timeout sets how long that evidence counts.";
             case "Hide when idle": return "Hide the alert after a period without movement, animation, actions, XP or combat. The effect timer continues to run.";
             case "Idle timeout (s)": return "How long recent activity counts for this rule. Match activity, Only in combat and Hide when idle use this window. For example, 30 keeps a match for 30 seconds after the last signal.";
@@ -29,8 +31,9 @@ final class SettingHelp
             case "Check key runes": return "Check selected runes for this spell. Other requirements may still prevent casting.";
             case "Require previous use": return r.type == Rule.Type.STOCK ?
                 "Wait until you have carried some of this supply before warning about low stock." :
-                "Wait for evidence of use or an active effect. This avoids prompting for a boost you have not started.";
-            case "Show in stack": return "Add a row to the on-screen stack. Turn this off for a sound or chat alert alone.";
+                "On waits for an observed use or active effect. Turn off to remind you when the item is in your inventory but the boost is missing.";
+            case "Pulse alert slowly": return "Gently brighten the alert every two seconds until resolved. This does not flash the entire screen.";
+            case "Show on screen": return "Show this reminder as a row on the game screen. Hold Alt to drag the stack. Turn off for just sound or chat.";
             case "Show icon": return "Show an item image beside the alert when available. Otherwise the bell is used.";
             case "Show seconds": return "Show seconds remaining during the early warning. Turn off to display Soon.";
             case "Show timer while active": return "Display a quiet countdown before the warning. It does not send an extra notification.";

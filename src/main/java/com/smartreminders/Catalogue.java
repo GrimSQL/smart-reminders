@@ -57,7 +57,8 @@ final class Catalogue
 
     private void boost(String item, Skill skill, Activity a)
     {
-        add("Boosts", item, BOOST, 0, 126).item(item).stat(skill).when(a);
+        Rule r = add("Boosts", item, BOOST, 0, 126).item(item).stat(skill).when(a);
+        if (item.equals("Super combat potion")) r.on();
     }
 
     Catalogue()
@@ -130,7 +131,7 @@ final class Catalogue
         add("Vitals", "Hitpoints", LOW, 30, 150).stat(Skill.HITPOINTS).icon(385);
         add("Vitals", "Run energy", LOW, 20, 100).icon(12625);
         add("Vitals", "Energy restored", HIGH, 100, 100).ready();
-        add("Vitals", "Special attack", HIGH, 100, 100).ready().when(COMBAT);
+        add("Vitals", "Special attack", HIGH, 100, 100).ready();
         add("Vitals", "Absorption", LOW, 50, 1000).in(Area.NMZ);
         add("Vitals", "Oxygen", LOW, 20, 100);
         add("Vitals", "Inventory full", EVENT, 0, 0);

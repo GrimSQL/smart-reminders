@@ -120,6 +120,21 @@ public class SmartRemindersPlugin extends Plugin
         SwingUtilities.invokeLater(panel::syncPause);
     }
 
+    @Subscribe public void onConfigChanged(net.runelite.client.events.ConfigChanged e)
+    {
+        if (!Preferences.GROUP.equals(e.getGroup())) return;
+        if ("editor".equals(e.getKey()) && "true".equals(e.getNewValue()))
+        {
+            config.setConfiguration(Preferences.GROUP, "editor", false);
+            SwingUtilities.invokeLater(() -> toolbar.openPanel(button));
+        }
+        else if (Set.of("rows","menuRows","hints","fuzzySearch").contains(e.getKey()))
+        {
+            prefs.readGeneral();
+            SwingUtilities.invokeLater(panel::reload);
+        }
+    }
+
     @Subscribe public void onProfileChanged(ProfileChanged e)
     {
         prefs.reload();

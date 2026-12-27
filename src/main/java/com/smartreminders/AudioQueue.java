@@ -21,6 +21,11 @@ final class AudioQueue implements AutoCloseable
         return name.matches("[a-zA-Z0-9 _().-]{1,120}\\.[wW][aA][vV]") && !name.contains("..");
     }
 
+    static Path directory() throws IOException
+    {
+        return Files.createDirectories(RuneLite.RUNELITE_DIR.toPath().resolve("notifications"));
+    }
+
     void play(String name, int volume, Consumer<String> result)
     {
         if (!safe(name)) { result.accept("Use a WAV filename in .runelite/notifications"); return; }
@@ -29,8 +34,7 @@ final class AudioQueue implements AutoCloseable
             if (System.nanoTime() > deadline) return;
             try
             {
-                Path dir = RuneLite.RUNELITE_DIR.toPath().resolve("notifications");
-                Files.createDirectories(dir);
+                Path dir = directory();
                 Path path = dir.resolve(name);
                 if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) || Files.size(path) > 4000000)
                     throw new IOException();

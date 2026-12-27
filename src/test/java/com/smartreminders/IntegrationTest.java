@@ -52,6 +52,23 @@ public class IntegrationTest
         });
     }
 
+    @Test public void editorOpensFromRuneLiteSettings() throws Exception
+    {
+        net.runelite.client.events.ConfigChanged change = new net.runelite.client.events.ConfigChanged();
+        change.setGroup(Preferences.GROUP);
+        change.setKey("editor");
+        change.setNewValue("true");
+        SwingUtilities.invokeAndWait(() -> {
+            plugin.startUp();
+            plugin.onConfigChanged(change);
+        });
+        SwingUtilities.invokeAndWait(() -> {
+            verify(toolbar).openPanel(any());
+            verify(config).setConfiguration(Preferences.GROUP,"editor",false);
+            plugin.shutDown();
+        });
+    }
+
     @Test public void identifiesActiveCannonWithoutWriting()
     {
         CannonPlugin c = mock(CannonPlugin.class);

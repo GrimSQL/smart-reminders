@@ -106,7 +106,9 @@ final class Engine
         String detail = in.detail;
         if (timer)
             detail = early ? (o.countdown ? in.seconds + "s" : "Soon") :
-                last ? "Last dose" : r.ready ? "Ready" : "Expired";
+                last ? "Last dose" : r.ready ? "Ready" : s.armed ? "Expired" : "Not active";
+        else if (r.type == Type.BOOST && o.limit == 0 && !r.item.isEmpty())
+            detail = "Not boosted";
         else if (detail.isEmpty() && r.type != Type.EVENT)
             detail = Integer.toString(in.value);
         return new Alert(r, o, text, detail, in.icon > 0 ? in.icon : r.icon, s.start, send);

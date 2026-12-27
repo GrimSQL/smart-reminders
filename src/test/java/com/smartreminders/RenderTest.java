@@ -34,6 +34,20 @@ public class RenderTest
         return null;
     }
 
+    private static JSlider findSlider(Container c)
+    {
+        for (Component child : c.getComponents())
+        {
+            if (child instanceof JSlider) return (JSlider)child;
+            if (child instanceof Container)
+            {
+                JSlider found = findSlider((Container)child);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
     @Test public void render() throws Exception
     {
         BufferedImage bell = ImageIO.read(new File("icon.png"));
@@ -51,6 +65,7 @@ public class RenderTest
             String name=names[i];
             Rule r=cat.rules.stream().filter(x -> x.title.equals(name)).findFirst().orElseThrow();
             Options o=new Options(r);
+            o.pulse=false;
             o.style=Style.values()[i];
             if (i==4) { o.colour=0xf1adff; }
             alerts.add(new Alert(r,o,name,values[i],0,i,false));
@@ -87,12 +102,49 @@ public class RenderTest
                 ImageIO.write(ui,"png",new File(dir,"sidebar.png"));
                 assertEquals(0xff1e1e1e,ui.getRGB(21,48));
                 int height = panel.getPreferredSize().height;
-                JButton help = findButton(panel,"Idle timeout (s)");
-                assertEquals("?", help.getText());
-                assertTrue(help.getWidth() - help.getInsets().left - help.getInsets().right
-                    >= help.getFontMetrics(help.getFont()).stringWidth("?"));
-                help.doClick(0);
-                assertTrue(panel.getPreferredSize().height > height);
+                assertNull(findButton(panel,"?"));
+                RulePicker picker = panel.picker;
+                assertTrue(picker.fuzzy.isSelected());
+                assertTrue(picker.fuzzy.getToolTipText().contains("goadign"));
+                for (int i=1;i<picker.list.getModel().getSize();i++)
+                    assertTrue(RulePicker.name(picker.list.getModel().getElementAt(i-1)).compareToIgnoreCase(
+                        RulePicker.name(picker.list.getModel().getElementAt(i))) <= 0);
+                picker.input.setText("goadign");
+                assertEquals("Goading potion",picker.list.getSelectedValue().title);
+                picker.input.setText("potion goading");
+                assertEquals("Goading potion",picker.list.getSelectedValue().title);
+                picker.input.setText("goadign");
+                picker.fuzzy.doClick(0);
+                assertFalse(p.prefs.fuzzy);
+                assertNull(findButton(panel,"Conditions"));
+                picker.input.setText("GOADING");
+                picker.input.postActionEvent();
+                assertEquals("Goading potion",picker.input.getText());
+                assertNotNull(findButton(panel,"Conditions"));
+                picker.category.setSelectedItem("Random events");
+                assertEquals(25,picker.groupRules().size());
+                panel.setGroup(true);
+                assertTrue(picker.groupRules().stream().allMatch(r -> p.prefs.get(r).enabled));
+                picker.category.setSelectedItem("ToA");
+                assertFalse(picker.groupRules().isEmpty());
+                assertTrue(picker.groupRules().stream().allMatch(r -> r.area == Area.TOA));
+                panel.setGroup(false);
+                picker.category.setSelectedItem("Random events");
+                assertTrue(picker.groupRules().stream().allMatch(r -> p.prefs.get(r).enabled));
+                Rule genie = picker.groupRules().stream().filter(r -> r.title.equals("Genie")).findFirst().get();
+                Options custom = p.prefs.copy(genie);
+                custom.sound = true;
+                custom.file = "genie.wav";
+                p.prefs.save(genie,custom);
+                picker.input.setText("Genie");
+                picker.input.postActionEvent();
+                panel.applySound();
+                assertTrue(picker.groupRules().stream().allMatch(r -> p.prefs.get(r).file.equals("genie.wav")));
+                picker.category.setSelectedItem("Potions");
+                assertTrue(picker.groupRules().stream().noneMatch(r -> p.prefs.get(r).sound));
+                picker.fuzzy.doClick(0);
+                picker.input.setText("Divine super combat");
+                picker.input.postActionEvent();
                 panel.setSize(242,panel.getPreferredSize().height);
                 layout(panel);
                 BufferedImage expanded = new BufferedImage(242,panel.getHeight(),BufferedImage.TYPE_INT_RGB);
@@ -100,35 +152,36 @@ public class RenderTest
                 panel.printAll(gHelp);
                 gHelp.dispose();
                 ImageIO.write(expanded,"png",new File(dir,"help.png"));
-                help.doClick(0);
-                assertEquals(height,panel.getPreferredSize().height);
-                assertNotNull(findButton(panel,"Fuzzy search"));
-                JTextField search = (JTextField)java.util.Arrays.stream(panel.getComponents())
-                    .filter(JTextField.class::isInstance).findFirst().get();
-                assertTrue(p.prefs.fuzzy);
-                search.setText("goadign");
-                JComboBox<?> results = (JComboBox<?>)java.util.Arrays.stream(panel.getComponents())
-                    .filter(JComboBox.class::isInstance).skip(1).findFirst().get();
-                assertEquals("Goading potion", ((Rule)results.getSelectedItem()).title);
-                search.setText("potion goading");
-                assertEquals("Goading potion", ((Rule)results.getSelectedItem()).title);
-                search.setText("goadign");
-                Container box = findButton(panel,"Fuzzy search").getParent();
-                JPanel row = (JPanel)((BorderLayout)box.getLayout()).getLayoutComponent(BorderLayout.CENTER);
-                JCheckBox toggle = (JCheckBox)((BorderLayout)row.getLayout()).getLayoutComponent(BorderLayout.EAST);
-                assertTrue(toggle.isSelected());
-                toggle.doClick(0);
-                assertFalse(p.prefs.fuzzy);
-                assertNull(findButton(panel,"Conditions"));
-                search.setText("GOADING");
-                assertNotNull(findButton(panel,"Conditions"));
-                search.setText("");
+                height = panel.getPreferredSize().height;
                 JButton delivery = findButton(panel,"Delivery");
                 assertEquals(0xffdc8a00,delivery.getForeground().getRGB());
                 delivery.doClick(0);
                 assertTrue(panel.getPreferredSize().height > height);
                 delivery.doClick(0);
                 assertEquals(height,panel.getPreferredSize().height);
+                picker.category.setSelectedItem("Vitals");
+                picker.input.setText("Special attack");
+                picker.input.postActionEvent();
+                JSlider spec = findSlider(panel);
+                assertEquals(1,spec.getMinimum());
+                assertEquals(100,spec.getMaximum());
+                spec.setValue(55);
+                assertEquals(55,p.prefs.get(picker.list.getSelectedValue()).limit);
+                picker.category.setSelectedItem("Random events");
+                p.prefs.get(picker.list.getModel().getElementAt(1)).enabled=false;
+                picker.list.setSize(220,23*8);
+                BufferedImage dropdown = new BufferedImage(220,23*8,BufferedImage.TYPE_INT_RGB);
+                Graphics2D gList = dropdown.createGraphics();
+                picker.list.printAll(gList);
+                gList.dispose();
+                int namePixels = 0, states = 0;
+                for (int x=0;x<220;x++) for (int y=0;y<23;y++)
+                {
+                    if (x<180 && dropdown.getRGB(x,y)==Color.WHITE.getRGB()) namePixels++;
+                    if (x>=180 && dropdown.getRGB(x,y)==net.runelite.client.ui.ColorScheme.BRAND_ORANGE.getRGB()) states++;
+                }
+                assertTrue(namePixels > 5 && states > 5);
+                ImageIO.write(dropdown,"png",new File(dir,"dropdown.png"));
             }
             catch(Exception e) { throw new RuntimeException(e); }
         });

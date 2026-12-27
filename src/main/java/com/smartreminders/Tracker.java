@@ -23,6 +23,7 @@ final class Tracker
     Inventory bag = new Inventory();
     final Map<Rule,NPC> visitors = new HashMap<>();
     final Map<String,Integer> lastBit = new HashMap<>();
+    private final Map<String,Integer> sampledAt = new HashMap<>();
     final Set<String> blocked = new HashSet<>();
     Area area = Area.OUTSIDE;
     WorldPoint previous, centre, former;
@@ -53,6 +54,7 @@ final class Tracker
         engine.reset();
         visitors.clear();
         lastBit.clear();
+        sampledAt.clear();
         blocked.clear();
         previous = centre = former = null;
         bag = new Inventory();
@@ -91,7 +93,10 @@ final class Tracker
         {
             case THIEVING: signals.theft = tick; break;
             case ATTACK: case STRENGTH: style(MELEE); break;
-            case RANGED: style(RANGED); break;
+            case RANGED:
+                // A multicannon awards Ranged XP regardless of the weapon in hand.
+                if (var(DROPCANNON) != 4 || weapon(bag.weapon) == RANGED) style(RANGED);
+                break;
             case MAGIC: style(MAGIC); break;
             case HITPOINTS: signals.combat = tick; break;
             default: break;
@@ -236,6 +241,7 @@ final class Tracker
                 if (in.value != UNKNOWN) in.detail = (r.title.equals("Amulet of glory") || r.title.equals("Binding necklace") ? "" : "Seen ") + in.value;
                 break;
             case BOOST:
+                if (r.item.equals("super combat potion") && bit(DIVINECOMBAT_POTION_TIME) > 0) in.allowed = false;
                 in.evidence = level > base && (r.item.isEmpty() || signals.uses.containsKey(r.item)
                     || (r.item.startsWith("dragon ") && tick - signals.spec <= 8 && in.present));
                 int delta = Math.max(0, level - base);
@@ -299,6 +305,13 @@ final class Tracker
                     long matches = catalogue.rules.stream().filter(x -> x.bit == r.bit && bag.ids.containsKey(x.item)).count();
                     if (matches == 1) signals.selected.put(family, r.item);
                 }
+                if (v == 0 && in.present && !signals.selected.containsKey(family))
+                {
+                    boolean only = catalogue.rules.stream().noneMatch(x -> x != r && x.group.equals(r.group)
+                        && x.bit == r.bit && bag.ids.containsKey(x.item)
+                        && (r.bit != 0 || x.item.contains("venom") == r.item.contains("venom")));
+                    if (only) signals.selected.put(family, r.item);
+                }
                 if (!r.item.equals(signals.selected.get(family))) in.valid = false;
             }
             if (r.bit == ANTIFIRE_POTION && bit(SUPER_ANTIFIRE_POTION) > 0) in.valid = false;
@@ -315,7 +328,8 @@ final class Tracker
                 if (blocked.contains(r.id)) in.valid = false;
             }
         }
-        lastBit.put(r.id, v);
+        Integer prior = lastBit.put(r.id, v);
+        if (prior == null || prior != v) sampledAt.put(r.id, tick);
         if (r.group.equals("Status") && Signals.isIce(r.title) && signals.freezeTick < tick-48)
             in.valid = false;
         if (r.bit == IMBUED_HEART_TIMER && r.title.equals("Imbued heart") && bag.ids.containsKey("saturated heart"))
@@ -329,7 +343,12 @@ final class Tracker
             if (r.bit != 0 && r.ready) v = Math.max(v, 1);
         }
         in.value = v;
-        if (r.scale > 0) in.seconds = (int)Math.ceil(v * r.scale * 0.6);
+        if (r.scale > 0 && v > 0)
+        {
+            // Coarse counters only change every N ticks. Never announce expiry before the server.
+            int elapsed = Math.min(r.scale - 1, tick - sampledAt.getOrDefault(r.id, tick));
+            in.seconds = (int)Math.ceil(((long)v * r.scale - elapsed) * 0.6);
+        }
         if (v > 0 && r.scale == 0 && signals.end.containsKey(r.title))
             in.seconds = (int)Math.ceil(signals.remaining(r.title,tick) * 0.6);
     }
@@ -353,7 +372,7 @@ final class Tracker
         {
             case "Prayer": case "Hitpoints": in.value = level; break;
             case "Energy restored": case "Run energy": in.value = energy; break;
-            case "Special attack": in.value = lastSpec / 10; break;
+            case "Special attack": in.value = lastSpec / 10; in.detail = in.value + "%"; break;
             case "Oxygen": in.value = bit(FOSSIL_UNDERWATER_OXYGEN) / 10; in.valid = in.value > 0; break;
             case "Absorption": in.value = bit(NZONE_ABSORB_POTION_EFFECTS); break;
             case "Inventory full": in.value = bag.slots == 28 ? 1 : 0; break;

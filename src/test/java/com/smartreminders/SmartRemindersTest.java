@@ -20,6 +20,109 @@ public class SmartRemindersTest
     Alert poll(Rule r, Options o) { return t.engine.update(r,o,t.read(r,o),++t.tick); }
     void bit(int key, int value) { when(client.getVarbitValue(key)).thenReturn(value); }
 
+    @Test public void cannonCannotHideDivineExpiry()
+    {
+        Rule r=find("Divine super combat potion");
+        Options o=new Options(r);
+        t.bag.weapon="abyssal whip";
+        t.bag.add(r.title+"(4)",23685,1);
+        assertNull(poll(r,o));
+        t.signals.combat=t.tick;
+        assertEquals("Not active",poll(r,o).detail);
+        bit(r.bit,1);
+        assertNull(poll(r,o));
+        t.initial=false;
+        when(client.getVarpValue(net.runelite.api.gameval.VarPlayerID.DROPCANNON)).thenReturn(4);
+        t.signals.xp.put("RANGED",100);
+        t.xp(Skill.RANGED,130);
+        bit(r.bit,0);
+        assertEquals("Expired",poll(r,o).detail);
+        for(int i=0;i<60;i++)
+        {
+            t.signals.combat=t.tick;
+            assertFalse(poll(r,o).notify);
+        }
+        t.bag.weapon="magic shortbow";
+        assertNull(poll(r,o));
+    }
+
+    @Test public void carriedSuperCombatRequiresMatchingActivityAndMissingBoost()
+    {
+        Rule r=find("Super combat potion");
+        Options o=new Options(r);
+        assertTrue(o.enabled);
+        o.combat=true;
+        t.bag.weapon="abyssal whip";
+        t.bag.add("Super combat potion(3)",12697,1);
+        when(client.getRealSkillLevel(Skill.STRENGTH)).thenReturn(90);
+        when(client.getBoostedSkillLevel(Skill.STRENGTH)).thenReturn(90);
+        assertNull(poll(r,o));
+        t.signals.combat=t.tick;
+        assertEquals("Not boosted",poll(r,o).detail);
+        when(client.getBoostedSkillLevel(Skill.STRENGTH)).thenReturn(101);
+        assertNull(poll(r,o));
+        when(client.getBoostedSkillLevel(Skill.STRENGTH)).thenReturn(90);
+        assertTrue(poll(r,o).notify);
+        t.bag.weapon="trident of the seas";
+        assertNull(poll(r,o));
+        t.bag=new Inventory();
+        assertNull(poll(r,o));
+    }
+
+    @Test public void individualSoundsAndWarnings()
+    {
+        Rule a=find("Goading potion"), b=find("Divine super combat potion");
+        Preferences prefs=new Preferences(null);
+        Options before=prefs.copy(a);
+        before.sound=true;
+        before.file="goading.wav";
+        before.warn=9;
+        prefs.save(a,before);
+        assertEquals(9,prefs.get(a).warn);
+        assertEquals(0,prefs.get(b).warn);
+        assertEquals("",prefs.get(b).file);
+        assertFalse(prefs.get(b).sound);
+        assertTrue(prefs.get(b).pulse);
+    }
+
+    @Test public void fineCountdownAndEarlyWarning()
+    {
+        Rule r=find("Prayer regeneration potion");
+        Options o=new Options(r);
+        o.showActive=true;
+        o.warn=5;
+        t.bag.add(r.title+"(4)",30125,1);
+        t.signals.combat=0;
+        bit(r.bit,1);
+        assertEquals("0:08",poll(r,o).detail);
+        assertEquals("0:07",poll(r,o).detail);
+        assertEquals("0:06",poll(r,o).detail);
+        assertEquals("0:06",poll(r,o).detail);
+        assertEquals("5s",poll(r,o).detail);
+        bit(r.bit,0);
+        assertEquals("Expired",poll(r,o).detail);
+    }
+
+    @Test public void specialAttackThreshold()
+    {
+        Rule r=find("Special attack");
+        Options o=new Options(r);
+        assertFalse(o.enabled);
+        assertEquals(100,o.limit);
+        o.enabled=true;
+        o.limit=75;
+        t.lastSpec=749;
+        assertNull(poll(r,o));
+        t.lastSpec=750;
+        assertEquals("75%",poll(r,o).detail);
+        t.lastSpec=1000;
+        assertFalse(poll(r,o).notify);
+        t.lastSpec=500;
+        assertNull(poll(r,o));
+        t.lastSpec=800;
+        assertTrue(poll(r,o).notify);
+    }
+
     @Test public void activeTimerDoesNotNotify()
     {
         Rule r=find("Saturated heart");
@@ -137,8 +240,9 @@ public class SmartRemindersTest
         assertNull(poll(r,o));
         t.bag = new Inventory();
         assertNull(poll(r,o));
+        t.bag.weapon="abyssal whip";
         t.bag.add(r.title+"(4)",23685,1);
-        assertNull(poll(r,o));
+        assertEquals("Not active",poll(r,o).detail);
     }
 
     @Test public void divineComboDoesNotArmChild()

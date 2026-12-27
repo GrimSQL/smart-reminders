@@ -12,7 +12,7 @@ final class Preferences
     private final ConfigManager config;
     private final Gson gson = new Gson();
     private final Map<String, Options> cache = new ConcurrentHashMap<>();
-    volatile int rows = 5;
+    volatile int rows = 5, menuRows = 8;
     volatile boolean hints = true;
     volatile boolean fuzzy = true;
 
@@ -21,9 +21,16 @@ final class Preferences
     void reload()
     {
         cache.clear();
+        readGeneral();
+    }
+
+    void readGeneral()
+    {
         if (config == null) return;
         Integer n = config.getConfiguration(GROUP, "rows", Integer.class);
         rows = n == null ? 5 : Math.max(1, Math.min(12, n));
+        Integer height = config.getConfiguration(GROUP, "menuRows", Integer.class);
+        menuRows = height == null ? 8 : Math.max(4,Math.min(16,height));
         fuzzy = !"false".equals(config.getConfiguration(GROUP, "fuzzySearch"));
         hints = !"false".equals(config.getConfiguration(GROUP, "hints"));
     }
@@ -34,14 +41,6 @@ final class Preferences
         if (config != null) config.setConfiguration(GROUP, "fuzzySearch", value);
     }
 
-    void general(int max, boolean warn)
-    {
-        rows = max;
-        hints = warn;
-        if (config == null) return;
-        config.setConfiguration(GROUP, "rows", rows);
-        config.setConfiguration(GROUP, "hints", hints);
-    }
 
     Options get(Rule r)
     {
@@ -60,7 +59,8 @@ final class Preferences
                 Options o = gson.fromJson(raw, Options.class);
                 if (o != null && o.style != null && o.file != null && o.message != null)
                 {
-                    o.limit = Math.min(r.max, Math.max(0, o.limit));
+                    if (!raw.contains("\"pulse\"")) o.pulse = true;
+                    o.limit = Math.min(r.max, Math.max(r.title.equals("Special attack") ? 1 : 0, o.limit));
                     o.opacity = Math.max(80, Math.min(255, o.opacity));
                     o.size = Math.max(11, Math.min(22, o.size));
                     o.volume = Math.max(0, Math.min(100, o.volume));

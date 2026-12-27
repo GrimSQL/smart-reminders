@@ -70,6 +70,15 @@ final class SmartRemindersOverlay extends Overlay
             g.fillRoundRect(1, y + 2, w, h, radius, radius);
             g.setColor(new Color(bg.getRed(), bg.getGreen(), bg.getBlue(), custom ? o.opacity : 255));
             g.fillRoundRect(0,y,w,h,radius,radius);
+            if (o.pulse && !alert.passive && (alert.rule.type == Type.TIMER || alert.rule.type == Type.BOOST))
+            {
+                double phase = System.nanoTime() / 1_000_000_000.0 * Math.PI;
+                int alpha = 32 + (int)(28 * Math.sin(phase));
+                g.setColor(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), alpha));
+                g.fillRoundRect(0,y,w,h,radius,radius);
+                g.setColor(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), alpha * 4));
+                g.drawRoundRect(0,y,w-1,h-1,radius,radius);
+            }
             g.setColor(accent);
             g.fillRoundRect(1, y + 4, bold ? 5 : 3, h - 8, 3,3);
             if (o.icon)

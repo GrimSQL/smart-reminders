@@ -17,10 +17,8 @@ final class SmartRemindersPanel extends PluginPanel
 {
     private final SmartRemindersPlugin plugin;
     private final Preferences prefs;
-    private final JCheckBox fuzzy;
-    private final JTextField search = new JTextField();
-    private final JComboBox<String> category = new JComboBox<>();
-    private final JComboBox<Rule> rule = new JComboBox<>();
+    final RulePicker picker;
+    private final JPanel groupActions = new JPanel(new GridLayout(1,2,4,0));
     private final JPanel sections = new JPanel(new DynamicGridLayout(0,1,0,5));
     private final Set<String> expanded = new HashSet<>(Set.of("Conditions"));
     private JPanel form;
@@ -31,7 +29,7 @@ final class SmartRemindersPanel extends PluginPanel
     private final JButton pause = new JButton();
     private final JLabel note = new JLabel();
     private final JLabel feedback = new JLabel();
-    private boolean loading;
+
     private Rule current;
     private Options o;
 
@@ -41,9 +39,7 @@ final class SmartRemindersPanel extends PluginPanel
         setBorder(BorderFactory.createEmptyBorder(10,10,10,10));
         setLayout(new DynamicGridLayout(0,1,0,5));
         sections.setOpaque(false);
-        search.setBackground(ColorScheme.DARKER_GRAY_COLOR);
-        category.setBackground(ColorScheme.DARKER_GRAY_COLOR);
-        rule.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+
         this.plugin = plugin;
         prefs = plugin.prefs;
         JLabel heading = new JLabel("Smart Reminders");
@@ -57,39 +53,55 @@ final class SmartRemindersPanel extends PluginPanel
         pause.addActionListener(e -> { plugin.toggle(); syncPause(); });
         syncPause();
         add(actions);
-        number(this, "Stack rows", prefs.rows,1,12,n -> prefs.general(n,prefs.hints));
-        check(this,"Check other plugins",prefs.hints,b -> { prefs.general(prefs.rows,b); refresh(); });
-        category.addItem("All rules");
-        category.addItem("Enabled");
-        category.addItem("Possible duplicates");
-        plugin.catalogue.rules.stream().map(r -> r.group).distinct().forEach(category::addItem);
-        add(category);
+        picker = new RulePicker(plugin, r -> { current = r; edit(); });
+        add(new JLabel("Category"));
+        JPanel categories = new JPanel(new BorderLayout(0,5));
+        categories.setOpaque(false);
+        categories.add(picker.category,BorderLayout.CENTER);
+        groupActions.setOpaque(false);
+        groupActions.add(button("Enable group",() -> confirmGroup(true)));
+        groupActions.add(button("Disable group",() -> confirmGroup(false)));
+        categories.add(groupActions,BorderLayout.SOUTH);
+        add(categories);
         JLabel searchLabel = new JLabel("Search reminders");
-        searchLabel.setForeground(Color.WHITE);
-        searchLabel.setLabelFor(search);
+        searchLabel.setFont(FontManager.getRunescapeBoldFont());
+        searchLabel.setForeground(ColorScheme.BRAND_ORANGE);
+        searchLabel.setLabelFor(picker.input);
         add(searchLabel);
-        add(search);
-        fuzzy = check(this,"Fuzzy search",prefs.fuzzy,b -> { prefs.setFuzzy(b); filter(); });
-        rule.setRenderer(new DefaultListCellRenderer()
-        {
-            @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean selected, boolean focus)
-            {
-                Rule r = (Rule)v;
-                return super.getListCellRendererComponent(l, r == null ? "No results" :
-                    (i >= 0 && prefs.get(r).enabled ? "+ " : "") + (r.type == Type.STOCK ? "Stock / " : "") + r.title, i, selected, focus);
-            }
+        add(picker);
+        JPanel fuzzy = new JPanel(new BorderLayout());
+        fuzzy.setOpaque(false);
+        JLabel hint = new JLabel("Fuzzy search (allow typos)");
+        hint.setLabelFor(picker.fuzzy);
+        hint.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) { picker.fuzzy.doClick(); }
         });
-        add(rule);
+        fuzzy.add(hint,BorderLayout.CENTER);
+        fuzzy.add(picker.fuzzy,BorderLayout.EAST);
+        add(withHelp(fuzzy,"Fuzzy search"));
         add(sections);
-        category.addActionListener(e -> filter());
-        rule.addActionListener(e -> { if (!loading) edit(); });
-        search.getDocument().addDocumentListener(new DocumentListener()
+        picker.filter();
+    }
+
+    private void confirmGroup(boolean enabled)
+    {
+        int count = picker.groupRules().size();
+        if (count == 0) return;
+        String question = (enabled ? "Enable" : "Disable") + " all " + count + " reminders in " +
+            picker.category.getSelectedItem() + "?\nThis includes reminders hidden by your search.";
+        if (JOptionPane.showConfirmDialog(this,question,"Smart Reminders",JOptionPane.YES_NO_OPTION)
+            == JOptionPane.YES_OPTION) setGroup(enabled);
+    }
+
+    void setGroup(boolean enabled)
+    {
+        for (Rule r : picker.groupRules())
         {
-            public void changedUpdate(DocumentEvent e) { filter(); }
-            public void insertUpdate(DocumentEvent e) { filter(); }
-            public void removeUpdate(DocumentEvent e) { filter(); }
-        });
-        filter();
+            Options next = prefs.copy(r);
+            next.enabled = enabled;
+            prefs.save(r,next);
+        }
+        picker.filter();
     }
 
     void syncPause() { pause.setText(plugin.paused ? "Resume" : "Pause"); }
@@ -97,34 +109,9 @@ final class SmartRemindersPanel extends PluginPanel
     @Override public void onActivate()
     {
         refresh();
-        if ("Possible duplicates".equals(category.getSelectedItem())) filter();
+        if (picker.category.getSelectedIndex() == 2) picker.filter();
     }
 
-    private void filter()
-    {
-        loading = true;
-        String group = (String)category.getSelectedItem();
-        String query = search.getText().trim().toLowerCase(Locale.ROOT);
-        java.util.List<String> terms = Arrays.asList(query.split("\\s+"));
-        Vector<Rule> results = new Vector<>();
-        java.util.List<Rule> similar = new ArrayList<>();
-        for (Rule r : plugin.catalogue.rules)
-        {
-            String text = (r.title + " " + r.group).toLowerCase(Locale.ROOT);
-            if ("All rules".equals(group) || r.group.equals(group)
-                || ("Enabled".equals(group) && prefs.get(r).enabled)
-                || ("Possible duplicates".equals(group) && !plugin.overlap.hint(r).isEmpty()))
-            {
-                if (text.contains(query)) results.add(r);
-                else if (prefs.fuzzy && net.runelite.client.util.Text.matchesSearchTerms(
-                    terms, Arrays.asList(text.split("\\s+")))) similar.add(r);
-            }
-        }
-        results.addAll(similar);
-        rule.setModel(new DefaultComboBoxModel<>(results));
-        loading = false;
-        edit();
-    }
 
     private static String wrap(String text) { return "<html><body width='148'>" + text + "</body></html>"; }
 
@@ -135,7 +122,7 @@ final class SmartRemindersPanel extends PluginPanel
         note.setVisible(!msg.isEmpty());
         note.setText(wrap(msg));
         note.setForeground(new Color(0xffcc79));
-        rule.repaint();
+        picker.list.repaint();
         revalidate();
     }
 
@@ -149,7 +136,7 @@ final class SmartRemindersPanel extends PluginPanel
     {
         sections.removeAll();
         form = sections;
-        current = (Rule)rule.getSelectedItem();
+        groupActions.setVisible(picker.category.getSelectedIndex() >= 3);
         if (current == null)
         {
             form.add(new JLabel(wrap("No matching rules. Try another category or clear the search.")));
@@ -163,12 +150,14 @@ final class SmartRemindersPanel extends PluginPanel
         if (r.type == Type.STOCK) form.add(new JLabel("Remaining supply"));
         if (r.group.equals("Random events")) form.add(new JLabel(wrap("Only when the visitor targets you.")));
         if (r.type == Type.TIMER && r.ready) form.add(new JLabel("Cooldown ready"));
-        rule.setToolTipText(r.group + " / " + r.title);
+        if (!picker.input.getText().equals(RulePicker.name(r)))
+            form.add(new JLabel(wrap(RulePicker.name(r))));
         check(form,"Enabled",o.enabled,b -> o.enabled=b);
         form.add(note);
         if (r.type == Type.CHARGES)
             form.add(new JLabel(wrap("Last reported count. Use Check on the item to refresh.")));
-        if (r.max > 0)
+        if (r.title.equals("Special attack")) specialAttack();
+        else if (r.max > 0)
         {
             if (r.type == Type.BOOST) check(form,"Use % boost remaining",o.percentage,b -> { o.percentage=b; o.limit=0; });
             String label = r.type == Type.BOOST ? "Level (0 = base)" : r.type == Type.HIGH ? "At or above" : "At or below";
@@ -192,7 +181,10 @@ final class SmartRemindersPanel extends PluginPanel
         if (r.type == Type.TIMER || r.type == Type.BOOST || r.type == Type.STOCK)
             check(form,"Require previous use",o.previous,b -> o.previous=b);
         form = section("Delivery");
-        check(form,"Show in stack",o.banner,b -> o.banner=b);
+        check(form,"Show on screen",o.banner,b -> o.banner=b);
+        form.add(new JLabel(wrap("Shows a row on the game screen. Multiple reminders stack vertically.")));
+        if (r.type == Type.TIMER || r.type == Type.BOOST)
+            check(form,"Pulse alert slowly",o.pulse,b -> o.pulse=b);
         check(form,"Show icon",o.icon,b -> o.icon=b);
         if (r.type == Type.TIMER && (r.scale > 0 || r.title.equals("Thrall") || r.title.equals("Liquid adrenaline")))
         {
@@ -206,10 +198,18 @@ final class SmartRemindersPanel extends PluginPanel
         number(form,"Priority (5 high)",o.priority,1,5,n -> o.priority=n);
         number(form,"Repeat (s)",o.repeat,0,3600,n -> o.repeat=n);
         number(form,"Show for (s)",o.duration,0,3600,n -> o.duration=n);
-        form.add(new JLabel(wrap("0 disables repeats or keeps the row until resolved.")));
+        form.add(new JLabel(wrap("Repeat 0 sends one alert per phase. Show for 0 keeps it visible until resolved.")));
         form = section("Sound");
         check(form,"Custom WAV",o.sound,b -> o.sound=b);
+        form.add(new JLabel(wrap("Sound for " + RulePicker.name(r))));
         field(".runelite/notifications/",o.file,v -> o.file=v);
+        JPanel files = new JPanel(new GridLayout(1,2,4,0));
+        files.setOpaque(false);
+        files.add(button("Choose WAV",() -> sounds(false)));
+        files.add(button("Open folder",() -> sounds(true)));
+        form.add(files);
+        if (picker.category.getSelectedIndex() >= 3)
+            form.add(button("Copy sound to group",this::confirmSound));
         number(form,"Volume (%)",o.volume,0,100,n -> o.volume=n);
         form.add(button("Test sound",() -> plugin.audio.play(o.file,o.volume,this::feedback)));
         feedback.setText("");
@@ -235,8 +235,57 @@ final class SmartRemindersPanel extends PluginPanel
         repaint();
     }
 
+    private void confirmSound()
+    {
+        if (o.sound && !AudioQueue.safe(o.file)) { feedback("Choose a WAV first."); return; }
+        String text = "Replace sound, file and volume for all " + picker.groupRules().size()
+            + " reminders in " + picker.category.getSelectedItem() + "?";
+        if (JOptionPane.showConfirmDialog(this,text,"Smart Reminders",JOptionPane.YES_NO_OPTION)
+            != JOptionPane.YES_OPTION) return;
+        applySound();
+    }
+
+    void applySound()
+    {
+        for (Rule r : picker.groupRules())
+        {
+            Options next = prefs.copy(r);
+            next.sound = o.sound;
+            next.file = o.file;
+            next.volume = o.volume;
+            prefs.save(r,next);
+        }
+        feedback("Sound copied to " + picker.category.getSelectedItem() + ".");
+    }
+
+    private void sounds(boolean open)
+    {
+        try
+        {
+            java.nio.file.Path dir = AudioQueue.directory();
+            if (open) { net.runelite.client.util.LinkBrowser.open(dir.toString()); return; }
+            JFileChooser chooser = new JFileChooser(dir.toFile());
+            chooser.setAcceptAllFileFilterUsed(false);
+            chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("WAV audio","wav"));
+            if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+            java.nio.file.Path file = chooser.getSelectedFile().toPath();
+            String name = file.getFileName().toString();
+            if (!AudioQueue.safe(name) || !java.nio.file.Files.isSameFile(file.getParent(),dir)
+                || !java.nio.file.Files.isRegularFile(file,java.nio.file.LinkOption.NOFOLLOW_LINKS))
+            {
+                feedback("Choose a WAV directly in the notifications folder.");
+                return;
+            }
+            o.file = name;
+            o.sound = true;
+            save();
+            edit();
+        }
+        catch (java.io.IOException ex) { feedback("Unable to open the notifications folder."); }
+    }
+
     void feedback(String msg) { SwingUtilities.invokeLater(() -> feedback.setText(wrap(msg))); }
-    void reload() { fuzzy.setSelected(prefs.fuzzy); filter(); syncPause(); }
+    void reload() { picker.fuzzy.setSelected(prefs.fuzzy); picker.filter(); syncPause(); }
 
     private void colour(String name, int rgb, IntConsumer update)
     {
@@ -248,6 +297,7 @@ final class SmartRemindersPanel extends PluginPanel
     {
         JTextField f = new JTextField(value);
         f.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+        f.setToolTipText(wrap(SettingHelp.explain(label,current)));
         form.add(withHelp(new JLabel(label),label));
         form.add(f);
         f.getDocument().addDocumentListener(new DocumentListener()
@@ -298,51 +348,32 @@ final class SmartRemindersPanel extends PluginPanel
         return body;
     }
 
-    private JPanel withHelp(JComponent row, String name)
+    private JComponent withHelp(JComponent row, String name)
     {
-        JPanel box = new JPanel(new BorderLayout(3,3));
-        box.setOpaque(false);
-        JButton help = new JButton("?");
-        SwingUtil.removeButtonDecorations(help);
-        help.setFont(FontManager.getRunescapeBoldFont());
-        help.setMargin(new Insets(0,0,0,0));
-        help.setBorder(BorderFactory.createEmptyBorder());
-        help.setPreferredSize(new Dimension(13,20));
-        help.setForeground(Color.LIGHT_GRAY);
-        help.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        help.setName(name);
-        help.getAccessibleContext().setAccessibleName("Help for " + name);
         String explanation = wrap(SettingHelp.explain(name,current));
-        help.setToolTipText(explanation);
-        help.addActionListener(e -> {
-            BorderLayout layout = (BorderLayout)box.getLayout();
-            Component details = layout.getLayoutComponent(BorderLayout.SOUTH);
-            if (details == null)
-            {
-                JLabel text = new JLabel(explanation);
-                text.setOpaque(true);
-                text.setBackground(ColorScheme.DARKER_GRAY_COLOR);
-                text.setForeground(Color.WHITE);
-                text.setBorder(BorderFactory.createEmptyBorder(5,6,5,6));
-                box.add(text,BorderLayout.SOUTH);
-                help.setForeground(ColorScheme.BRAND_ORANGE);
-                help.setToolTipText("Close help");
-            }
-            else
-            {
-                box.remove(details);
-                help.setForeground(Color.LIGHT_GRAY);
-                help.setToolTipText(explanation);
-            }
-            revalidate();
-            repaint();
-        });
-        box.add(help,BorderLayout.WEST);
-        box.add(row,BorderLayout.CENTER);
-        return box;
+        row.setToolTipText(explanation);
+        for (Component child : row.getComponents())
+            if (child instanceof JComponent) ((JComponent)child).setToolTipText(explanation);
+        return row;
     }
 
-    private JCheckBox check(JPanel p, String name, boolean value, Consumer<Boolean> change)
+    private void specialAttack()
+    {
+        JSlider slider = new JSlider(1,100,o.limit);
+        slider.setOpaque(false);
+        slider.getAccessibleContext().setAccessibleName("Special attack threshold");
+        JLabel label = new JLabel("At or above " + slider.getValue() + "%");
+        label.setLabelFor(slider);
+        slider.addChangeListener(e -> {
+            label.setText("At or above " + slider.getValue() + "%");
+            if (!slider.getValueIsAdjusting()) { o.limit = slider.getValue(); save(); }
+        });
+        form.add(withHelp(label,"At or above"));
+        form.add(withHelp(slider,"At or above"));
+    }
+
+
+    private void check(JPanel p, String name, boolean value, Consumer<Boolean> change)
     {
         JPanel line = new JPanel(new BorderLayout());
         line.setOpaque(false);
@@ -359,9 +390,8 @@ final class SmartRemindersPanel extends PluginPanel
         line.add(text, BorderLayout.CENTER);
         line.add(b, BorderLayout.EAST);
         b.setOpaque(false);
-        b.addActionListener(e -> { change.accept(b.isSelected()); if (p!=this) save(); if (name.startsWith("Use %")) edit(); });
+        b.addActionListener(e -> { change.accept(b.isSelected()); save(); if (name.startsWith("Use %")) edit(); });
         p.add(withHelp(line,name));
-        return b;
     }
 
     private void number(JPanel p,String name,int value,int min,int max,IntConsumer change)
@@ -374,7 +404,7 @@ final class SmartRemindersPanel extends PluginPanel
         ((JSpinner.DefaultEditor)spin.getEditor()).getTextField().setBackground(ColorScheme.DARKER_GRAY_COLOR);
         spin.setPreferredSize(new Dimension(max > 99999 ? 104 : 88,22));
         spin.setToolTipText(min+" to "+max);
-        spin.addChangeListener(e -> { change.accept((Integer)spin.getValue()); if (p!=this) save(); });
+        spin.addChangeListener(e -> { change.accept((Integer)spin.getValue()); save(); });
         line.add(label,BorderLayout.CENTER);
         line.add(spin,BorderLayout.EAST);
         p.add(withHelp(line,name));

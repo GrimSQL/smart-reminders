@@ -162,7 +162,7 @@
 |Skill targets|Hunter level|Off|0 / 126|
 |Skill targets|Construction level|Off|0 / 126|
 |Skill targets|Sailing level|Off|0 / 126|
-|Boosts|Super combat potion|Off|0 / 126|
+|Boosts|Super combat potion|On|0 / 126|
 |Boosts|Combat potion|Off|0 / 126|
 |Boosts|Super strength|Off|0 / 126|
 |Boosts|Strength potion|Off|0 / 126|
