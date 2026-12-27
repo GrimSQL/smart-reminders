@@ -5,7 +5,6 @@ Common shorthand and additional search keywords. Some terms match several remind
 | Reminder | Category | Search terms |
 |---|---|---|
 |Absorption|Nightmare Zone|abs abs pot absorbs|
-|Abyssal Sire stun|Status|abby sire stun|
 |Admiral pie|Boosts|fish pie fishing boost|
 |Admiral pie - low supply|Dose warnings|fish pie fishing boost|
 |Aggression estimate|Slayer|aggro npc unaggro deaggro|
@@ -83,7 +82,6 @@ Common shorthand and additional search keywords. Some terms match several remind
 |Crystal halberd|Charges|chally|
 |Crystal helm|Charges|crystal helmet crystal head|
 |Crystal legs|Charges|crystal legs crystal bottoms|
-|Curse of the Moons|Status|perilous moons curse pmoons|
 |Dark lure|Magic|lure arceuus|
 |Death charge|Magic|dc|
 |Defence level|Skill targets|def defense lvl defence lvl|
@@ -109,7 +107,6 @@ Common shorthand and additional search keywords. Some terms match several remind
 |Divine super strength potion - low supply|Dose warnings|dssp div str|
 |Dizana's quiver|Charges|dizana quiver dizanas quiver sunfire splinters|
 |Dodgy necklace|Charges|dodgy neck dodge neck|
-|Doom stacks|Status|doom debuff|
 |Dragon axe|Boosts|daxe|
 |Dragon battleaxe|Boosts|dba|
 |Dragon harpoon|Boosts|dharp|
@@ -263,7 +260,6 @@ Common shorthand and additional search keywords. Some terms match several remind
 |Saradomin brew|Potions|sara brew brews|
 |Saradomin brew - low supply|Dose warnings|sara brew brews|
 |Saturated heart|Magic|sat heart|
-|Scurrius food pile|Cooldowns|scurry rat food|
 |Scythe of vitur|Charges|scy scythe blood charges|
 |Serpentine helm|Charges|serp|
 |Shadow veil|Magic|veil thieving spell|

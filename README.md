@@ -4,9 +4,22 @@ An independent RuneLite plugin by GrimSQL. Open the gold bell in the sidebar to 
 
 ![Five styles](docs/styles.png)
 
-## Test build
+## Smart Reminders 1.0
 
-The first build is for playtesting. No Plugin Hub release has been submitted. For Windows with JDK 21, run `.\gradlew.bat clean test jar`, then `.\gradlew.bat run`. On other platforms use `./gradlew`. The development client has a separate home under `test-profile`. Do not copy credentials or profile files into the repository. The plain plugin jar cannot be installed by dropping it into a normal RuneLite plugins folder.
+Open **Profiles and tools** and choose **Quick setup**. Standard uses your existing rules. Auto follows supported raid and Nightmare Zone areas, recent combat style and skilling XP. Melee, Magic and Ranged narrow combat rules to that style. Raid presets can enable local timers. AFK keeps vitals, Slayer and higher priorities. Custom starts empty. Use **Live status and snooze** to set a rule to On, Off or Inherit for an activity. The category count, group actions and dropdown use the base settings. The selected rule shows the effective status.
+
+* Live status explains the latest decision, including missing items, combat filters, timers, snooze or dismissal. It reports the intended alert state, not the pixels on screen. Select a reminder or category to snooze it for 30 seconds to 10 minutes, until combat ends, the next bank visit or logout. Resume clears the snooze. Quiet mode keeps priorities 4 and 5.
+* Enable **Prefer one potion** to rank overlapping combat, ranged or magic potions from 0 to 9. The highest rank wins, with catalogue order breaking ties. Enable fallback to skip unavailable items. Active Divine effects can hide alternatives. Dose warnings remain independent.
+* Use **Pack for** to check carried items after leaving the bank. Click the missing-items banner to dismiss it. The supply estimate uses the interval between two observed uses, so changes in pace will affect the result. Last-seen charge readings include their age.
+* Choose a Prayer threshold in points or estimated seconds. Built-in audio effects and personal WAV files are selectable in Sound. Use **Test sound** separately from the visual preview.
+* Search Favourites, Recently used or Modified reminders. Recently used lists the last 20 distinct rules that became due. Optional session history retains 50 transitions in memory. Logout, world changes, death and Reset alerts clear session data.
+* **Setting sources** lists edits first and can reset one field. Export and import use JSON text with profiles, checklists, favourites, rule overrides, shared settings and display options. Import replaces those settings. Review exports before sharing because custom messages and sound filenames are included. WAV contents, the pause shortcut and session data are excluded.
+
+![Activity tools](docs/tools.png)
+
+## Local development build
+
+For Windows with JDK 21, run `.\gradlew.bat clean test jar`, then `.\gradlew.bat run`. On other platforms use `./gradlew`. The development client has a separate home under `test-profile`. Do not copy credentials or profile files into the repository. The plain plugin jar cannot be installed by dropping it into a normal RuneLite plugins folder.
 
 ## Using the sidebar
 

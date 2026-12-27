@@ -60,13 +60,13 @@ final class Rule
         int partySize = 100;
         boolean flashByType;
         int combatRgb = 0x36db72, prayerRgb = 0x388bff, hpRgb = 0xff4040;
-        boolean heartTimer;
+        boolean heartTimer, prayerSeconds;
         boolean danceEnabled() { return partyChoice == PartyChoice.Global ? potionParty : partyChoice == PartyChoice.On; }
         boolean pulse = true, suppressFlash, potionParty;
         int flashRgb = 0xffaa33, flashStrength = 30, flashMillis = 900, flashWidth = 6;
         SmartRemindersConfig.FlashStyle flashStyle = SmartRemindersConfig.FlashStyle.BORDER;
         boolean showActive, idleHide, percentage, runes, inventory, previous, match = true, bank = true, combat, icon = true, countdown = true;
-        int limit, idle, warn, repeat, duration, volume = 75, priority = 2, colour = 0x54dbc1;
+        int preference, limit, idle, warn, repeat, duration, volume = 75, priority = 2, colour = 0x54dbc1;
         int background = 0x1e1e1e, foreground = 0xffffff, size = 14, opacity = 255;
         String file = "", message = "";
         Style style = Style.DEFAULT;

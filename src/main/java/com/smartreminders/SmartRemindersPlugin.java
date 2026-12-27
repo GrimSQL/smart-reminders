@@ -50,6 +50,9 @@ public class SmartRemindersPlugin extends Plugin
     @Inject private Notifier notifier;
     final Catalogue catalogue = new Catalogue();
     Preferences prefs;
+    @Inject com.google.gson.Gson gson;
+    ActivityProfiles profiles;
+    final ReminderSession session = new ReminderSession();
     Overlap overlap;
     AudioQueue audio;
     Tracker tracker;
@@ -79,7 +82,9 @@ public class SmartRemindersPlugin extends Plugin
 
     @Override protected void startUp()
     {
-        prefs = new Preferences(config);
+        prefs = new Preferences(config,gson);
+        profiles = new ActivityProfiles(config,gson);
+        profiles.load(catalogue.rules);
         tracker = new Tracker(client, items, catalogue);
         audio = new AudioQueue();
         overlap = new Overlap(config,plugins,catalogue,prefs);
@@ -103,6 +108,7 @@ public class SmartRemindersPlugin extends Plugin
 
     @Override protected void shutDown()
     {
+        panel.onDeactivate();
         toolbar.removeNavigation(button);
         mouse.unregisterMouseListener(stack.clicks);
         overlays.remove(party);
@@ -143,6 +149,7 @@ public class SmartRemindersPlugin extends Plugin
     private void clear()
     {
         tracker.reset();
+        session.reset();
         removeHeart(); dancing = false; visible = highlights = List.of();
         example = preview = null;
         rotation = page = 0;
@@ -183,6 +190,7 @@ public class SmartRemindersPlugin extends Plugin
     @Subscribe public void onProfileChanged(ProfileChanged e)
     {
         prefs.reload();
+        profiles.load(catalogue.rules);
         resetRequested = true;
         SwingUtilities.invokeLater(panel::reload);
     }
@@ -271,27 +279,57 @@ public class SmartRemindersPlugin extends Plugin
         Rule.Area before = tracker.area;
         tracker.sample();
         if (before != tracker.area || tracker.banking) audio.clear();
+        if (before != tracker.area) session.missing = "";
         if (before != tracker.area) { preview = example = null; effect = null; dismissed.clear(); }
         Alert clicked;
         while ((clicked = dismissed.poll()) != null)
         {
             if (clicked.rule == example && "Preview".equals(clicked.detail)) example = null;
-            else tracker.engine.dismiss(clicked);
+            else if (clicked.rule == Rule.GLOBAL && "Bank".equals(clicked.detail)) session.missing = "";
+            else { tracker.engine.dismiss(clicked); session.record(RulePicker.name(clicked.rule) + " dismissed"); }
         }
+        profiles.detect(tracker);
+        session.begin(tracker,profiles);
         if (paused) return;
         Rule heart = null;
         Input heartInput = null;
         boolean dance = false;
         List<Alert> alerts = new ArrayList<>(), banners = new ArrayList<>(), marks = new ArrayList<>();
+        Map<Rule,Input> readings = new LinkedHashMap<>();
+        Map<Rule,Options> options = new HashMap<>();
         for (Rule r : catalogue.rules)
         {
             Options o = prefs.get(r);
-            if (!o.enabled) { tracker.engine.forget(r); continue; }
+            if (!profiles.enabled(r,o))
+            {
+                tracker.engine.forget(r);
+                session.inactive(r);
+                if (session.inspect == r) session.status = o.enabled ? "Disabled by profile" : "Disabled";
+                continue;
+            }
+            if (!o.enabled) { o = prefs.copy(r); o.enabled = true; }
             Input input = tracker.read(r,o);
+            readings.put(r,input);
+            options.put(r,o);
+            session.consider(r,o,input,profiles.data,prefs);
+        }
+        for (Map.Entry<Rule,Input> entry : readings.entrySet())
+        {
+            Rule r = entry.getKey();
+            Input input = entry.getValue();
+            Options o = options.get(r);
+            String blocked = session.filter(r,o,input,profiles.data);
+            if (!blocked.isEmpty())
+            {
+                input.reason = blocked;
+                tracker.engine.forget(r);
+                session.observe(r,o,input,null,tracker);
+                continue;
+            }
             if (r.title.equals("Cannon low") && input.valid)
             {
                 Options critical = prefs.get(catalogue.cannonEmpty);
-                if (critical.enabled && input.value <= critical.limit) input.valid = false;
+                if (readings.containsKey(catalogue.cannonEmpty) && session.filter(catalogue.cannonEmpty,critical,readings.get(catalogue.cannonEmpty),profiles.data).isEmpty() && input.value <= critical.limit) input.valid = false;
             }
             if (r.heart() && o.heartTimer && input.valid && input.present && input.seconds > 0 && !(o.bank && tracker.banking))
             {
@@ -299,6 +337,7 @@ public class SmartRemindersPlugin extends Plugin
                 heartInput = input;
             }
             Alert a = tracker.engine.update(r,o,input,tracker.tick);
+            session.observe(r,o,input,a,tracker);
             if (developerMode && (r.heart() || r.bit == net.runelite.api.gameval.VarbitID.PRAYER_REGENERATION_POTION_TIMER))
             {
                 String status = "carried=" + input.present + " active=" + (input.value > 0)
@@ -328,6 +367,11 @@ public class SmartRemindersPlugin extends Plugin
             if (a.options.highlight && !a.passive) marks.add(a);
             if (a.notify) deliver(a);
         }
+        if (!session.missing.isEmpty())
+        {
+            Options check = new Options(Rule.GLOBAL);
+            banners.add(0,new Alert(Rule.GLOBAL,check,"Missing: " + session.missing,"Bank",0,tracker.tick,false));
+        }
         if (preview != null)
         {
             example = preview;
@@ -345,6 +389,11 @@ public class SmartRemindersPlugin extends Plugin
         if (banners.size() <= prefs.rows || visible.size() != banners.size()) rotation = page = 0;
         else if (++rotation >= 6) { rotation = 0; page++; }
         dancing = dance;
+        Rule inspecting = session.inspect;
+        if (inspecting != null && banners.size() > prefs.rows &&
+            banners.stream().anyMatch(a -> a.rule == inspecting) &&
+            SmartRemindersOverlay.page(banners,prefs.rows,page).stream().noneMatch(a -> a.rule == inspecting))
+            session.status += " / Waiting for page";
         visible = banners;
         highlights = marks;
     }

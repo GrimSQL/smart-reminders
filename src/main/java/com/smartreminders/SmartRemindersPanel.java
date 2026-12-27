@@ -109,6 +109,155 @@ final class SmartRemindersPanel extends PluginPanel
         picker.category.filter();
     }
 
+    private final JLabel live = new JLabel();
+    private final javax.swing.Timer monitor = new javax.swing.Timer(600,e -> updateStatus());
+    private ActivityProfiles.Mode viewed;
+
+    @Override public void onDeactivate() { monitor.stop(); }
+
+    private void updateStatus()
+    {
+        if (globalMode || current == null) return;
+        if (viewed != plugin.profiles.active) { edit(); return; }
+        String text = plugin.paused ? "Paused" : plugin.session.status;
+        if (!plugin.session.missing.isEmpty()) text += " / Missing: " + plugin.session.missing;
+        String html = wrap(viewed + " / " + text);
+        boolean effective = plugin.profiles.enabled(current,o);
+        ruleState.setText(effective ? "Enabled" : "Disabled");
+        ruleState.setForeground(effective ? new Color(0x83dcaa) : Color.LIGHT_GRAY);
+        if (!html.equals(live.getText())) live.setText(html);
+    }
+
+    private void activityTools(Rule r)
+    {
+        ActivityProfiles profiles = plugin.profiles;
+        ActivityProfiles.Data data = profiles.data;
+        viewed = profiles.active;
+        ActivityProfiles.Mode mode = viewed;
+        form = section("Profiles and tools");
+        choice("Activity",ActivityProfiles.Mode.values(),data.mode,v -> {
+            profiles.change(p -> p.mode = v);
+            edit();
+        });
+        form.add(button("Quick setup",this::setup));
+        check(form,"Quiet (priority 4-5)",data.quiet,v -> profiles.change(p -> p.quiet=v));
+        check(form,"Keep 50 events",data.history,v -> profiles.change(p -> p.history=v));
+        form.add(button("View session history",() -> showText("Session history",plugin.session.history(),false)));
+        check(form,"Prefer one potion",data.prioritise,v -> profiles.change(p -> p.prioritise=v));
+        check(form,"Use next if missing",data.fallback,v -> profiles.change(p -> p.fallback=v));
+        check(form,"Hide covered boosts",data.hideActive,v -> profiles.change(p -> p.hideActive=v));
+        form.add(button("Export profiles and settings",() -> showText("Copy settings",exportSettings(),false)));
+        form.add(button("Import profiles and settings",() -> showText("Paste settings to replace yours","",true)));
+        if (globalMode) return;
+
+        plugin.session.inspect = r;
+        plugin.session.status = "Waiting for game data";
+        form = section("Live status and snooze");
+        form.add(live);
+        live.setForeground(Color.WHITE);
+        updateStatus();
+        form.add(button("Snooze reminder",() -> snooze(java.util.List.of(r))));
+        if (picker.grouped()) form.add(button("Snooze category",() -> snooze(picker.groupRules())));
+        check(form,"Favourite",data.favourites.contains(r.id),v -> profiles.change(p -> {
+            if (v) p.favourites.add(r.id); else p.favourites.remove(r.id);
+        }));
+        if (mode != ActivityProfiles.Mode.Standard)
+        {
+            Boolean value = data.changes.getOrDefault(mode,Collections.emptyMap()).get(r.id);
+            choice(mode+" rule",new String[]{"Inherit","On","Off"},value==null?"Inherit":value?"On":"Off",v ->
+                profiles.change(p -> {
+                    Map<String,Boolean> map = p.changes.computeIfAbsent(mode,k -> new HashMap<>());
+                    if (v.equals("Inherit")) map.remove(r.id); else map.put(r.id,v.equals("On"));
+                }));
+        }
+        if (!r.item.isEmpty())
+        {
+            check(form,"Pack for "+mode,data.checklist.getOrDefault(mode,Collections.emptySet()).contains(r.item),
+                v -> profiles.change(p -> {
+                    Set<String> pack = p.checklist.computeIfAbsent(mode,k -> new LinkedHashSet<>());
+                    if (v) pack.add(r.item); else pack.remove(r.item);
+                }));
+            form.add(new JLabel(wrap("Check for this item after closing the bank.")));
+        }
+        if (!ReminderSession.family(r).isEmpty())
+        {
+            number(form,"Prefer (9 first)",o.preference,0,9,n -> o.preference=n);
+            form.add(new JLabel(wrap("Enable Prefer one potion in Profiles and tools. Higher ranks win.")));
+        }
+        form = section("Setting sources");
+        form.add(new JLabel(wrap("Select a field to see its source or restore inheritance.")));
+        Set<String> ordered = new LinkedHashSet<>(prefs.changed(r));
+        ordered.addAll(prefs.keys(r));
+        JComboBox<String> keys = new JComboBox<>(ordered.toArray(new String[0]));
+        keys.setRenderer(new DefaultListCellRenderer()
+        {
+            @Override public Component getListCellRendererComponent(JList<?> list,Object value,int index,boolean selected,boolean focus)
+            {
+                String label = value.toString().replaceAll("([a-z])([A-Z])","$1 $2");
+                return super.getListCellRendererComponent(list,Character.toUpperCase(label.charAt(0))+label.substring(1),index,selected,focus);
+            }
+        });
+        JLabel source = new JLabel();
+        JButton reset = button("Reset selected field",() -> {
+            prefs.inherit(r,(String)keys.getSelectedItem());
+            edit();
+        });
+        Runnable display = () -> {
+            String origin = prefs.source(r,(String)keys.getSelectedItem());
+            source.setText("Value from: " + origin);
+            reset.setEnabled(origin.equals("Custom"));
+        };
+        keys.addActionListener(e -> display.run());
+        refreshSource = display;
+        display.run();
+        form.add(keys);
+        form.add(source);
+        form.add(reset);
+    }
+
+    private Runnable refreshSource = () -> {};
+
+    private void snooze(java.util.List<Rule> rules)
+    {
+        ReminderSession.Snooze selection = (ReminderSession.Snooze)JOptionPane.showInputDialog(this,
+            "Apply to " + rules.size()+" reminder(s)", "Snooze",JOptionPane.PLAIN_MESSAGE,null,
+            ReminderSession.Snooze.values(),ReminderSession.Snooze.Minute1);
+        if (selection != null) for (Rule rule : rules) plugin.session.snooze(rule,selection);
+    }
+
+    private void setup()
+    {
+        ActivityProfiles.Mode mode = (ActivityProfiles.Mode)JOptionPane.showInputDialog(this,
+            "Choose an activity. Standard keeps your current rules.\nAuto follows raids, recent combat and skilling.\nCustom starts empty.",
+            "Quick setup 1 of 2",JOptionPane.PLAIN_MESSAGE,null,ActivityProfiles.Mode.values(),plugin.profiles.data.mode);
+        if (mode == null) return;
+        int result = JOptionPane.showConfirmDialog(this,
+            "Use " + mode + " with quiet mode?\nYes shows only priorities 4 and 5. No allows all priorities.",
+            "Quick setup 2 of 2",JOptionPane.YES_NO_CANCEL_OPTION);
+        if (result != JOptionPane.YES_OPTION && result != JOptionPane.NO_OPTION) return;
+        plugin.profiles.change(p -> { p.mode=mode; p.quiet=result==JOptionPane.YES_OPTION; });
+        edit();
+    }
+
+    private String exportSettings()
+    {
+        return prefs.exportSettings(plugin.profiles,plugin.catalogue.rules);
+    }
+
+    private void showText(String title,String value,boolean importing)
+    {
+        JTextArea area = new JTextArea(value,14,34);
+        area.setEditable(importing);
+        area.setLineWrap(true);
+        area.setCaretPosition(0);
+        JScrollPane pane = new JScrollPane(area);
+        if (!importing) { JOptionPane.showMessageDialog(this,pane,title,JOptionPane.PLAIN_MESSAGE); return; }
+        if (JOptionPane.showConfirmDialog(this,pane,title,JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
+        if (!prefs.importSettings(area.getText(),plugin.profiles,plugin.catalogue.rules))
+            JOptionPane.showMessageDialog(this,"Invalid settings. Check the export version and contents.");
+        else { plugin.resetRequested = true; reload(); }
+    }
+
     private void toggleDefaults()
     {
         globalMode = !globalMode;
@@ -132,7 +281,7 @@ final class SmartRemindersPanel extends PluginPanel
     {
         int count = picker.groupRules().size();
         if (count == 0) return;
-        String question = (enabled ? "Enable" : "Disable") + " all " + count + " reminders in " +
+        String question = (enabled ? "Enable" : "Disable") + " the base setting for all " + count + " reminders in " +
             picker.category.getSelectedItem() + "?\nThis includes reminders hidden by your search.";
         if (JOptionPane.showConfirmDialog(this,question,"Smart Reminders",JOptionPane.YES_NO_OPTION)
             == JOptionPane.YES_OPTION) setGroup(enabled);
@@ -159,6 +308,7 @@ final class SmartRemindersPanel extends PluginPanel
 
     @Override public void onActivate()
     {
+        monitor.start();
         refresh();
         if (!picker.grouped()) picker.filter();
     }
@@ -184,8 +334,9 @@ final class SmartRemindersPanel extends PluginPanel
         updateGroup();
         if (current == null) return;
         if (globalMode) { revalidate(); return; }
-        ruleState.setText(o.enabled ? "Enabled" : "Disabled");
-        ruleState.setForeground(o.enabled ? new Color(0x83dcaa) : Color.LIGHT_GRAY);
+        boolean effective = plugin.profiles.enabled(current,o);
+        ruleState.setText(effective ? "Enabled" : "Disabled");
+        ruleState.setForeground(effective ? new Color(0x83dcaa) : Color.LIGHT_GRAY);
         factory.setText("Default: " + (current.enabled ? "Enabled" : "Disabled"));
         String msg = plugin.overlap.hint(current);
         note.setVisible(!msg.isEmpty());
@@ -198,12 +349,15 @@ final class SmartRemindersPanel extends PluginPanel
     private void save()
     {
         prefs.save(current,o);
+        refreshSource.run();
         refresh();
     }
 
     private void edit()
     {
         sections.removeAll();
+        refreshSource = () -> {};
+        plugin.session.inspect = null;
         form = sections;
         if (current == null)
         {
@@ -237,6 +391,7 @@ final class SmartRemindersPanel extends PluginPanel
             check(form,"Require previous use",o.previous,b -> o.previous=b);
         }
         else editRule(r);
+        activityTools(r);
         editCommon(r);
     }
 
@@ -265,11 +420,15 @@ final class SmartRemindersPanel extends PluginPanel
             title.setToolTipText(hint);
             form.add(title);
         }
-        check(form,"Enabled",o.enabled,b -> o.enabled=b);
+        check(form,plugin.profiles.active == ActivityProfiles.Mode.Standard ? "Enabled" : "Base enabled",o.enabled,b -> o.enabled=b);
         form.add(note);
         if (r.type == Type.CHARGES)
             form.add(new JLabel(wrap("Last reported count. Use Check on the item to refresh.")));
+        if (r.title.equals("Prayer"))
+            check(form,"Use seconds left",o.prayerSeconds,b -> { o.prayerSeconds=b; o.limit=b?30:15; });
         if (r.title.equals("Special attack")) specialAttack();
+        else if (r.title.equals("Prayer") && o.prayerSeconds)
+            number(form,"Time left (s)",o.limit,0,1800,n -> o.limit=n);
         else if (r.max > 0)
         {
             if (r.type == Type.BOOST) check(form,"Use % boost remaining",o.percentage,b -> { o.percentage=b; o.limit=0; });
@@ -349,9 +508,18 @@ final class SmartRemindersPanel extends PluginPanel
         number(form,"Show for (s)",o.duration,0,3600,n -> o.duration=n);
         form.add(new JLabel(wrap("Repeat 0 sends one alert per phase. Show for 0 keeps it visible until resolved.")));
         form = section("Sound");
-        check(form,"Custom WAV",o.sound,b -> o.sound=b);
+        check(form,"Play sound",o.sound,b -> o.sound=b);
+        String[] library = new String[AudioQueue.BUILT_INS.length+1];
+        library[0] = "Custom WAV";
+        System.arraycopy(AudioQueue.BUILT_INS,0,library,1,AudioQueue.BUILT_INS.length);
+        choice("Sound",library,AudioQueue.isBuiltIn(o.file) ? o.file : library[0],v -> {
+            o.file = v.equals(library[0]) ? "" : v;
+            o.sound = !o.file.isEmpty();
+            save();
+            edit();
+        });
         form.add(new JLabel(wrap(globalMode ? "Default sound for all reminders" : "Sound for " + RulePicker.name(r))));
-        field(".runelite/notifications/",o.file,v -> o.file=v);
+        if (!AudioQueue.isBuiltIn(o.file)) field(".runelite/notifications/",o.file,v -> o.file=v);
         JPanel files = new JPanel(new GridLayout(1,2,4,0));
         files.setOpaque(false);
         files.add(button("Choose WAV",() -> sounds(false)));
@@ -383,6 +551,9 @@ final class SmartRemindersPanel extends PluginPanel
         preview.setToolTipText(wrap("Show a sample row on the game screen for about six seconds, including any configured flash. No sound or chat message is sent."));
         sections.add(preview);
         JButton restore = button(globalMode ? "Restore global defaults" : "Restore rule defaults",() -> {
+            if (JOptionPane.showConfirmDialog(this,globalMode ? "Remove all shared changes?" :
+                "Reset " + RulePicker.name(current) + " to inherited settings?","Restore defaults",
+                JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
             prefs.reset(current);
             edit();
         });
@@ -429,7 +600,7 @@ final class SmartRemindersPanel extends PluginPanel
             if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
             java.nio.file.Path file = chooser.getSelectedFile().toPath();
             String name = file.getFileName().toString();
-            if (!AudioQueue.safe(name) || !java.nio.file.Files.isSameFile(file.getParent(),dir)
+            if (!AudioQueue.safeWav(name) || !java.nio.file.Files.isSameFile(file.getParent(),dir)
                 || !java.nio.file.Files.isRegularFile(file,java.nio.file.LinkOption.NOFOLLOW_LINKS))
             {
                 feedback("Choose a WAV directly in the notifications folder.");
@@ -561,7 +732,7 @@ final class SmartRemindersPanel extends PluginPanel
         line.add(text, BorderLayout.CENTER);
         line.add(b, BorderLayout.EAST);
         b.setOpaque(false);
-        b.addActionListener(e -> { change.accept(b.isSelected()); save(); if (name.startsWith("Use %") || name.equals("Custom screen flash") || name.equals("Flash for all reminders") || name.equals("Colours by type")) edit(); });
+        b.addActionListener(e -> { change.accept(b.isSelected()); save(); if (name.equals("Use seconds left") || name.startsWith("Use %") || name.equals("Custom screen flash") || name.equals("Flash for all reminders") || name.equals("Colours by type")) edit(); });
         p.add(withHelp(line,name));
     }
 

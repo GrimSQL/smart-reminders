@@ -40,13 +40,20 @@ final class PrayerEstimate
     {
         if (points <= 0) return "0 pp / 0s";
         if (drain == 0) return points + " pp / No drain";
-        double perPoint = (60.0 + 2 * bonus) / drain;
-        double ticks = points * perPoint;
+        return points + " pp / ~" + seconds(points,bonus,drain,restores,max) + "s";
+    }
+
+    static int seconds(int points,int bonus,int drain,int restores,int max)
+    {
+        if (points <= 0) return 0;
+        if (drain <= 0) return Integer.MAX_VALUE;
+        int perPoint = Math.max(1,60+2*bonus);
+        long units = (long)points * perPoint;
         // A regeneration dose restores at most one point every twelve game ticks.
-        for (int i=1;i<=Math.min(restores,66) && 12*i<ticks;i++)
+        for (int i=1;i<=Math.min(restores,66) && 12*i*drain<units;i++)
         {
-            if (Math.ceil((ticks-12*i)/perPoint) < max) ticks += perPoint;
+            if (units-12*i*drain <= (long)(max-1)*perPoint) units += perPoint;
         }
-        return points + " pp / ~" + (int)Math.ceil(ticks*0.6) + "s";
+        return (int)((units*3 + 5*drain-1)/(5*drain));
     }
 }

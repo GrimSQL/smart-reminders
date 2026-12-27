@@ -42,6 +42,7 @@ public class IntegrationTest
     @Test public void pluginLifecycle() throws Exception
     {
         SwingUtilities.invokeAndWait(() -> {
+            plugin.gson = new com.google.gson.Gson();
             plugin.startUp();
             verify(toolbar).addNavigation(any());
             verify(keys).registerKeyListener(any());
@@ -60,6 +61,7 @@ public class IntegrationTest
         change.setKey("editor");
         change.setNewValue("true");
         SwingUtilities.invokeAndWait(() -> {
+            plugin.gson = new com.google.gson.Gson();
             plugin.startUp();
             plugin.onConfigChanged(change);
         });
@@ -77,7 +79,7 @@ public class IntegrationTest
         when(plugins.isPluginActive(c)).thenReturn(true);
         when(config.getConfiguration("cannon","showEmptyCannonNotification",Notification.class)).thenReturn(Notification.ON);
         when(config.getConfiguration("cannon","lowWarningThreshold",Integer.class)).thenReturn(5);
-        Preferences prefs = new Preferences(null);
+        Preferences prefs = new Preferences(null,new com.google.gson.Gson());
         Overlap overlap = new Overlap(config,plugins,plugin.catalogue,prefs);
         prefs.get(rule("Cannon empty")).enabled = true;
         prefs.get(rule("Cannon low")).enabled = false;

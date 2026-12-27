@@ -1,6 +1,6 @@
 # Smart Reminders rule index
 
-346 independent rules. All random events start off.
+342 independent rules. All random events start off.
 
 |Category|Rule|Default|Threshold|
 |---|---|---|---|
@@ -117,7 +117,6 @@
 |Slayer|Task remaining|Off|10 / 1000|
 |Slayer|Task complete|Off||
 |Cooldowns|God Wars altar|Off||
-|Cooldowns|Scurrius food pile|Off||
 |Cooldowns|Dragonfire shield|Off||
 |Cooldowns|Staff of the dead|Off||
 |Cooldowns|Home teleport|Off||
@@ -128,7 +127,6 @@
 |Cooldowns|Stone of Jas|Off||
 |Status|Tele Block|Off||
 |Status|Pickpocket stun|Off||
-|Status|Abyssal Sire stun|Off||
 |Status|Bind|Off||
 |Status|Snare|Off||
 |Status|Entangle|Off||
@@ -137,8 +135,6 @@
 |Status|Ice Blitz|Off||
 |Status|Ice Barrage|Off||
 |Status|Burn damage|Off|1 / 200|
-|Status|Doom stacks|Off|10 / 20|
-|Status|Curse of the Moons|Off|10 / 100|
 |Skill targets|Attack level|Off|0 / 126|
 |Skill targets|Defence level|Off|0 / 126|
 |Skill targets|Strength level|Off|0 / 126|

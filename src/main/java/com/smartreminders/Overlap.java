@@ -88,6 +88,16 @@ final class Overlap
             if (key != null && on("itemCharge",key + "Notification"))
                 return "Item Charges also alerts on breakage. A low count is a separate warning.";
         }
+        if (r.heart() && active("ImbuedHeartNotifierPlugin"))
+            return "Imbued Heart Notifier is active. Compare its cooldown alerts.";
+        if (r.type == Rule.Type.CHARGES)
+        {
+            if (name.equals("Amulet of blood fury") && active("BloodFuryReminderPlugin"))
+                return "Blood Fury Reminder is active. Compare thresholds.";
+            if (name.equals("Binding necklace") && active("BindingNecklaceReminderPlugin"))
+                return "Binding Necklace Reminder is active. Check its warnings.";
+            if (active("WeaponChargesPlugin")) return "Weapon Charges is active. Check whether it tracks this item.";
+        }
         if (r.type == Rule.Type.TIMER && active("RemindersPlugin"))
         {
             String key = name.startsWith("Divine ") ? "divine" : name.toLowerCase(Locale.ROOT).contains("antifire") ? "antifire" :

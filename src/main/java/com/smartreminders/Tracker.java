@@ -225,7 +225,14 @@ final class Tracker
         in.present = in.icon != 0;
         in.usedLast = signals.last.contains(r.item);
         in.allowed = !(o.bank && banking) && activity(r, o, tick, signals, weapon(bag.weapon));
-        if (r.book >= 0 && o.runes && !bag.canCast(r.title)) in.allowed = false;
+        if (o.bank && banking) in.restriction = "Bank open";
+        else if (o.combat && tick - signals.combat > ticks(o.idle)) in.restriction = "Waiting for combat";
+        else if (o.idleHide && tick - signals.active > ticks(o.idle)) in.restriction = "Idle";
+        if (r.book >= 0 && o.runes && !bag.canCast(r.title))
+        {
+            in.allowed = false;
+            in.restriction = "Missing key runes";
+        }
         int base = r.skill == null ? 0 : client.getRealSkillLevel(r.skill);
         int level = r.skill == null ? 0 : client.getBoostedSkillLevel(r.skill);
         switch (r.type)
@@ -242,7 +249,7 @@ final class Tracker
                 if (in.value != UNKNOWN) in.detail = (r.title.equals("Amulet of glory") || r.title.equals("Binding necklace") ? "" : "Seen ") + in.value;
                 break;
             case BOOST:
-                if (r.item.equals("super combat potion") && bit(DIVINECOMBAT_POTION_TIME) > 0) in.allowed = false;
+                if (r.item.equals("super combat potion") && bit(DIVINECOMBAT_POTION_TIME) > 0) { in.allowed = false; in.restriction = "Divine boost active"; }
                 in.evidence = level > base && (r.item.isEmpty() || signals.uses.containsKey(r.item)
                     || (r.item.startsWith("dragon ") && tick - signals.spec <= 8 && in.present));
                 int delta = Math.max(0, level - base);
@@ -342,6 +349,7 @@ final class Tracker
         if (r.cooldown > 0 && bit(r.cooldown) > 0)
         {
             in.allowed = false;
+            in.restriction = "Cooldown active";
             if (r.bit != 0 && r.ready) v = Math.max(v, 1);
         }
         in.value = v;
@@ -379,8 +387,12 @@ final class Tracker
                 break;
             case "Prayer":
                 in.value = level;
-                in.detail = PrayerEstimate.detail(level,bag.prayerBonus,PrayerEstimate.drain(client),
+                int drain = PrayerEstimate.drain(client);
+                in.detail = PrayerEstimate.detail(level,bag.prayerBonus,drain,
                     bit(PRAYER_REGENERATION_POTION_TIMER),client.getRealSkillLevel(Skill.PRAYER));
+                if (o.prayerSeconds && level > 0)
+                    in.value = drain == 0 ? Integer.MAX_VALUE : PrayerEstimate.seconds(level,bag.prayerBonus,drain,
+                        bit(PRAYER_REGENERATION_POTION_TIMER),client.getRealSkillLevel(Skill.PRAYER));
                 break;
             case "Hitpoints": in.value = level; break;
             case "Energy restored": case "Run energy": in.value = energy; break;
@@ -411,8 +423,6 @@ final class Tracker
                 if (in.value != Integer.MAX_VALUE) in.detail = bag.pouchRune + " " + in.value;
                 break;
             case "Burn damage": in.value = bit(PLAYER_OWN_BURN_DAMAGE_TOTAL); break;
-            case "Doom stacks": in.value = bit(COLOSSEUM_DOOM_STACKS_CLIENT); break;
-            case "Curse of the Moons": in.value = bit(PMOON_BOSS_CONDITION); break;
             default: break;
         }
     }

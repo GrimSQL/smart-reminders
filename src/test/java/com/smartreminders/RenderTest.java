@@ -89,7 +89,8 @@ public class RenderTest
             {
                 assertTrue(net.runelite.client.ui.laf.RuneLiteLAF.setup());
                 SmartRemindersPlugin p = new SmartRemindersPlugin();
-                p.prefs=new Preferences(null);
+                p.prefs=new Preferences(null,new com.google.gson.Gson());
+                p.profiles=new ActivityProfiles(null,new com.google.gson.Gson());
                 p.overlap=new Overlap(null,null,p.catalogue,p.prefs);
                 SmartRemindersPanel panel = new SmartRemindersPanel(p);
                 panel.setSize(242,panel.getPreferredSize().height);
@@ -178,6 +179,16 @@ public class RenderTest
                 panel.printAll(gHelp);
                 gHelp.dispose();
                 ImageIO.write(expanded,"png",new File(dir,"help.png"));
+                String[] tools = {"Profiles and tools","Live status and snooze","Setting sources","Sound"};
+                for (String tool : tools) findButton(panel,tool).doClick(0);
+                panel.setSize(242,panel.getPreferredSize().height);
+                layout(panel);
+                BufferedImage toolsImage = new BufferedImage(242,panel.getHeight(),BufferedImage.TYPE_INT_RGB);
+                Graphics2D gTools = toolsImage.createGraphics();
+                panel.printAll(gTools);
+                gTools.dispose();
+                ImageIO.write(toolsImage,"png",new File(dir,"tools.png"));
+                for (String tool : tools) findButton(panel,tool).doClick(0);
                 height = panel.getPreferredSize().height;
                 JButton delivery = findButton(panel,"Delivery");
                 assertEquals(0xffdc8a00,delivery.getForeground().getRGB());

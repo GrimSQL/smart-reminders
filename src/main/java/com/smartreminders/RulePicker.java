@@ -9,7 +9,7 @@ import net.runelite.client.ui.ColorScheme;
 
 final class RulePicker extends SearchPicker<Rule>
 {
-    static final List<String> FILTERS = List.of("All reminders","Enabled","Disabled","Possible duplicates");
+    static final List<String> FILTERS = List.of("All reminders","Enabled","Disabled","Favourites","Recently used","Modified reminders","Possible duplicates");
     final SearchPicker<String> category;
     final JCheckBox fuzzy = new JCheckBox();
     private final Consumer<Rule> select;
@@ -105,6 +105,9 @@ final class RulePicker extends SearchPicker<Rule>
         {
             if (("Enabled".equals(mode) && !plugin.prefs.get(r).enabled)
                 || ("Disabled".equals(mode) && plugin.prefs.get(r).enabled)
+                || ("Favourites".equals(mode) && !plugin.profiles.data.favourites.contains(r.id))
+                || ("Recently used".equals(mode) && plugin.session.rank(r)<0)
+                || ("Modified reminders".equals(mode) && plugin.prefs.changed(r).isEmpty())
                 || ("Possible duplicates".equals(mode) && plugin.overlap.hint(r).isEmpty())
                 || (grouped() && !group(r).equals(mode))) continue;
             String aliases = SearchTerms.aliases(r.title);
@@ -127,6 +130,7 @@ final class RulePicker extends SearchPicker<Rule>
             batch.sort(Comparator.comparing(RulePicker::name,String.CASE_INSENSITIVE_ORDER));
             sorted.addAll(batch);
         }
+        if ("Recently used".equals(mode) && query.isEmpty()) sorted.sort(Comparator.comparingInt(plugin.session::rank));
         setResults(sorted);
     }
 }

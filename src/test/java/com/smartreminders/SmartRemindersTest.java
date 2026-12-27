@@ -72,7 +72,7 @@ public class SmartRemindersTest
     @Test public void individualSoundsAndWarnings()
     {
         Rule a=find("Goading potion"), b=find("Divine super combat potion");
-        Preferences prefs=new Preferences(null);
+        Preferences prefs=new Preferences(null,new com.google.gson.Gson());
         Options before=prefs.copy(a);
         before.sound=true;
         before.file="goading.wav";
@@ -379,7 +379,7 @@ public class SmartRemindersTest
 
     @Test public void settingsAreIndependent()
     {
-        Preferences p=new Preferences(null);
+        Preferences p=new Preferences(null,new com.google.gson.Gson());
         Rule r=find("Genie");
         Options o=p.copy(r);
         o.enabled=true; o.file="genie.wav"; o.volume=32;

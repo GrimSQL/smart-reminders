@@ -19,7 +19,7 @@ final class Engine
     {
         int value = UNKNOWN, seconds = -1, icon;
         boolean present, valid = true, allowed = true, evidence, usedLast;
-        String detail = "";
+        String detail = "", reason = "", restriction = "Activity does not match";
     }
 
     static final class Alert
@@ -60,6 +60,7 @@ final class Engine
 
     Alert update(Rule r, Options o, Input in, int tick)
     {
+        in.reason = !o.enabled ? "Disabled" : "Outside area, spellbook or effect context";
         if (!o.enabled || !in.valid)
         {
             forget(r);
@@ -68,11 +69,13 @@ final class Engine
         State s = history.computeIfAbsent(r.id, k -> new State());
         boolean timer = r.type == Type.TIMER;
         boolean last = timer && o.lastDose && in.usedLast && !in.present;
+        in.reason = "Item not carried";
         if (o.inventory && !in.present && !last)
         {
             forget(r);
             return null;
         }
+        in.reason = "Waiting for a reading";
         if (in.value == UNKNOWN) { s.active = false; return null; }
         if (in.evidence || (timer && in.value > 0) || (r.type == Type.STOCK && in.value > 0))
             s.armed = true;
@@ -88,12 +91,13 @@ final class Engine
         if (!due && timer && o.showActive && in.allowed && in.seconds > 0 && !last)
         {
             s.active = false;
-            if (s.passiveDismissed) return null;
+            if (s.passiveDismissed) { in.reason = "Timer dismissed"; return null; }
             String value = in.seconds / 60 + ":" + (in.seconds % 60 < 10 ? "0" : "") + in.seconds % 60;
             return new Alert(r, o, o.message.isEmpty() ? r.title : o.message, value,
                 in.icon > 0 ? in.icon : r.icon, tick, false, true);
         }
         if (due) s.passiveDismissed = false;
+        in.reason = !in.allowed ? in.restriction : !due ? (timer ? "Effect active" : "Threshold not reached") : "Waiting for first use";
         if (!due || (o.previous && !s.armed))
         {
             s.active = false;
@@ -109,8 +113,9 @@ final class Engine
             s.start = tick;
             s.dismissed = false;
         }
-        if (s.dismissed) return null;
+        if (s.dismissed) { in.reason = "Dismissed this time"; return null; }
         int lifetime = last ? 6 : o.duration;
+        in.reason = "Display time elapsed";
         if (lifetime > 0 && tick - s.start >= ticks(lifetime)) return null;
         boolean send = first || (!last && o.repeat > 0 && tick - s.sent >= ticks(o.repeat));
         if (send) s.sent = tick;

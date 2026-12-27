@@ -75,7 +75,7 @@ public class PlaytestTest
 
     @Test public void partyAndFlashOverrides()
     {
-        Preferences prefs=new Preferences(null);
+        Preferences prefs=new Preferences(null,new com.google.gson.Gson());
         Rule r=rule("Divine super combat potion");
         Options local=prefs.copy(r);
         local.partyChoice=PartyChoice.Off;
@@ -193,7 +193,7 @@ public class PlaytestTest
         t.signals.combat=0;
         Alert a=sample(r,o);
         SmartRemindersPlugin plugin=new SmartRemindersPlugin();
-        plugin.prefs=new Preferences(null);
+        plugin.prefs=new Preferences(null,new com.google.gson.Gson());
         plugin.visible=List.of(a);
         SmartRemindersOverlay overlay=new SmartRemindersOverlay(plugin,id -> null);
         Graphics2D g=new BufferedImage(330,120,BufferedImage.TYPE_INT_RGB).createGraphics();

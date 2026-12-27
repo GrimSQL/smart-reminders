@@ -31,7 +31,7 @@ public class DefaultsTest
         legacy.file = "magic.wav";
         legacy.sound = true;
         data.put(r.id,new Gson().toJson(legacy));
-        Preferences prefs = new Preferences(config);
+        Preferences prefs = new Preferences(config,new com.google.gson.Gson());
         Options g = prefs.copy(GLOBAL);
         g.style = Style.MINIMAL;
         prefs.save(GLOBAL,g);
@@ -65,13 +65,13 @@ public class DefaultsTest
             old.duration = r.heart() ? 8 : 0;
             old.chat = true;
             when(config.getConfiguration(Preferences.GROUP,r.id)).thenReturn(new Gson().toJson(old));
-            Options migrated = new Preferences(config).get(r);
+            Options migrated = new Preferences(config,new com.google.gson.Gson()).get(r);
             assertFalse(migrated.previous);
             assertTrue(migrated.chat);
             assertEquals(0,migrated.duration);
             if (r.heart()) assertTrue(migrated.heartTimer);
             when(config.getConfiguration(Preferences.GROUP,r.id)).thenReturn("{\"overrides\":{\"previous\":true}}");
-            assertTrue(new Preferences(config).get(r).previous);
+            assertTrue(new Preferences(config,new com.google.gson.Gson()).get(r).previous);
         }
     }
 
@@ -96,7 +96,7 @@ public class DefaultsTest
 
     @Test public void partyOnlyWhenDrinkIsDue() throws Exception
     {
-        Preferences prefs = new Preferences(null);
+        Preferences prefs = new Preferences(null,new com.google.gson.Gson());
         assertFalse(prefs.get(GLOBAL).potionParty);
         Options g = prefs.copy(GLOBAL);
         g.potionParty = true;

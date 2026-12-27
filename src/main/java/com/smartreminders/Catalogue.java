@@ -148,7 +148,6 @@ final class Catalogue
         add("Slayer", "Task remaining", LOW, 10, 1000).in(Area.OUTSIDE);
         add("Slayer", "Task complete", EVENT, 0, 0).in(Area.OUTSIDE);
         timer("Cooldowns", "God Wars altar", GODWARS_ALTAR_DELAY, 100).ready();
-        timer("Cooldowns", "Scurrius food pile", RAT_BOSS_FOOD_PILE_PLAYER_EAT_DELAY, 100).ready();
         timer("Cooldowns", "Dragonfire shield", DRAGONFIRE_SHIELD_RECHARGE, 8).ready().icon(11283);
         timer("Cooldowns", "Staff of the dead", 0, 1).when(COMBAT);
         timer("Cooldowns", "Home teleport", 0, 1).ready();
@@ -159,11 +158,8 @@ final class Catalogue
         timer("Cooldowns", "Stone of Jas", WGS_STONE_OF_JAS_BOOST, 0);
         timer("Status", "Tele Block", TELEBLOCK_CYCLES, 1);
         timer("Status", "Pickpocket stun", 0, 1);
-        timer("Status", "Abyssal Sire stun", 0, 1).in(Area.OUTSIDE);
         for (String n : new String[]{"Bind", "Snare", "Entangle", "Ice Rush", "Ice Burst", "Ice Blitz", "Ice Barrage"}) timer("Status", n, 0, 1);
         add("Status", "Burn damage", HIGH, 1, 200);
-        add("Status", "Doom stacks", HIGH, 10, 20);
-        add("Status", "Curse of the Moons", HIGH, 10, 100);
         for (Skill s : Skill.values())
             add("Skill targets", s.getName() + " level", BOOST, 0, 126).stat(s).when(SKILL);
         for (String n : new String[]{"Super combat potion", "Combat potion", "Super strength",

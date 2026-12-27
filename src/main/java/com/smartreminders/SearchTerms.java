@@ -70,7 +70,6 @@ final class SearchTerms
         add("Inventory full","inv full");
         add("Prayer depleted","out of prayer no pray 0 prayer pray out smited");
         add("Absorption","abs abs pot absorbs");
-        add("Abyssal Sire stun","abby sire stun");
         add("Admiral pie","fish pie fishing boost");
         add("Aggression estimate","aggro npc unaggro deaggro");
         add("Agility potion","agil pot agi pot");
@@ -108,7 +107,6 @@ final class SearchTerms
         add("Crystal bow","cbow crystal wep");
         add("Crystal helm","crystal helmet crystal head");
         add("Crystal legs","crystal legs crystal bottoms");
-        add("Curse of the Moons","perilous moons curse pmoons");
         add("Dark lure","lure arceuus");
         add("Defence potion","def pot defense potion");
         add("Demonic offering","demonic offer ashes");
@@ -119,7 +117,6 @@ final class SearchTerms
         add("Divine super strength potion","dssp div str");
         add("Dizana's quiver","dizana quiver dizanas quiver sunfire splinters");
         add("Dodgy necklace","dodgy neck dodge neck");
-        add("Doom stacks","doom debuff");
         add("Dragonfruit pie","fletch pie fletching boost");
         add("Elder","elder pot melee raid pot");
         add("Energy potion","energy pot run pot");
@@ -167,7 +164,6 @@ final class SearchTerms
         add("Run energy","run stamina energy");
         add("Rune pouch","rp divine rune pouch drpouch");
         add("Sanfew serum","sanfew sanfews");
-        add("Scurrius food pile","scurry rat food");
         add("Scythe of vitur","scy scythe blood charges");
         add("Shadow veil","veil thieving spell");
         add("Silk dressing","silk bandage");

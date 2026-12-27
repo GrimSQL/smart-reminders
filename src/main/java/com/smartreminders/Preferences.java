@@ -11,7 +11,7 @@ final class Preferences
 {
     static final String GROUP = "smartreminders";
     private final ConfigManager config;
-    private final Gson gson = new Gson();
+    private final Gson gson;
     private static final Set<String> FLASH_FIELDS = Set.of("flash","flashRgb","flashWidth","flashStrength","flashMillis","flashStyle");
     private final Map<String, JsonObject> overrides = new ConcurrentHashMap<>();
     private JsonObject global = new JsonObject();
@@ -20,7 +20,7 @@ final class Preferences
     volatile boolean hints = true;
     volatile boolean fuzzy = true;
 
-    Preferences(ConfigManager config) { this.config = config; reload(); }
+    Preferences(ConfigManager config,Gson gson) { this.config = config; this.gson = gson; reload(); }
 
     synchronized void reload()
     {
@@ -158,7 +158,7 @@ final class Preferences
                     }
                     if (o.flashStyle == null) o.flashStyle = o.flash ? SmartRemindersConfig.FlashStyle.FULL : SmartRemindersConfig.FlashStyle.BORDER;
                     if (!raw.contains("\"pulse\"")) o.pulse = true;
-                    o.limit = Math.min(r.max, Math.max(r.title.equals("Special attack") ? 1 : 0, o.limit));
+                    o.limit = Math.min(o.prayerSeconds && r.title.equals("Prayer") ? 1800 : r.max, Math.max(r.title.equals("Special attack") ? 1 : 0, o.limit));
                     o.opacity = Math.max(80, Math.min(255, o.opacity));
                     o.size = Math.max(11, Math.min(22, o.size));
                     o.volume = Math.max(0, Math.min(100, o.volume));
@@ -188,6 +188,124 @@ final class Preferences
             else changes.add(key,e.getValue());
         });
         store(r,changes);
+    }
+
+    Set<String> keys(Rule r) { return new TreeSet<>(fields(new Options(r)).keySet()); }
+
+    synchronized String exportSettings(ActivityProfiles profiles,List<Rule> rules)
+    {
+        JsonObject bundle = new JsonObject();
+        bundle.add("profiles",gson.toJsonTree(profiles.data));
+        bundle.add("shared",global);
+        Options flash = new Options(GLOBAL);
+        readFlash(flash);
+        JsonObject display = fields(flash);
+        display.keySet().retainAll(FLASH_FIELDS);
+        display.addProperty("rows",rows);
+        display.addProperty("menuRows",menuRows);
+        display.addProperty("hints",hints);
+        display.addProperty("fuzzy",fuzzy);
+        bundle.add("display",display);
+        JsonObject local = new JsonObject();
+        for (Rule r : rules)
+            if (!changed(r).isEmpty()) local.add(r.id,overrides.get(r.id));
+        bundle.add("rules",local);
+        return bundle.toString();
+    }
+
+    private boolean valid(Rule r,JsonObject patch)
+    {
+        JsonObject values = fields(new Options(r));
+        for (Map.Entry<String,com.google.gson.JsonElement> e : patch.entrySet())
+        {
+            String key = e.getKey();
+            if (!values.has(key) || !e.getValue().isJsonPrimitive()) return false;
+            if (r == GLOBAL && (FLASH_FIELDS.contains(key) ||
+                Set.of("enabled","limit","message","preference","prayerSeconds","percentage").contains(key))) return false;
+            values.add(key,e.getValue());
+        }
+        Options o = decode(r,values.toString());
+        if (!values.equals(fields(o))) return false;
+        return o.message.length() <= 250 && o.file.length() <= 128 && (o.file.isEmpty() || AudioQueue.safe(o.file))
+            && o.flashWidth >= 1 && o.flashWidth <= 30 && o.flashStrength >= 1 && o.flashStrength <= 100
+            && o.flashMillis >= 200 && o.flashMillis <= 3000 && o.preference >= 0 && o.preference <= 9
+            && o.idle >= 1 && o.idle <= 3600 && o.warn >= 0 && o.warn <= 1800
+            && o.repeat >= 0 && o.repeat <= 3600 && o.duration >= 0 && o.duration <= 3600;
+    }
+
+    synchronized boolean importSettings(String raw,ActivityProfiles profiles,List<Rule> rules)
+    {
+        if (raw == null || raw.length() > 500000) return false;
+        JsonObject shared,local,display;
+        Options flash;
+        int rowCount,height;
+        boolean suggestions,typos;
+        String activities;
+        try
+        {
+            JsonObject bundle = gson.fromJson(raw,JsonObject.class);
+            display = bundle.getAsJsonObject("display");
+            rowCount = display.remove("rows").getAsInt();
+            height = display.remove("menuRows").getAsInt();
+            suggestions = display.remove("hints").getAsBoolean();
+            typos = display.remove("fuzzy").getAsBoolean();
+            if (rowCount < 1 || rowCount > 12 || height < 4 || height > 16 ||
+                !display.keySet().equals(FLASH_FIELDS) || rules.isEmpty() || !valid(rules.get(0),display)) return false;
+            JsonObject values = fields(new Options(GLOBAL));
+            display.entrySet().forEach(e -> values.add(e.getKey(),e.getValue()));
+            flash = decode(GLOBAL,values.toString());
+            shared = bundle.getAsJsonObject("shared");
+            local = bundle.getAsJsonObject("rules");
+            activities = bundle.getAsJsonObject("profiles").toString();
+            if (!valid(GLOBAL,shared)) return false;
+            int count = 0;
+            for (Rule r : rules)
+                if (local.has(r.id))
+                {
+                    if (!valid(r,local.getAsJsonObject(r.id))) return false;
+                    count++;
+                }
+            if (count != local.size() || !new ActivityProfiles(null,gson).replace(activities,rules,false)) return false;
+        }
+        catch (RuntimeException invalid) { return false; }
+        profiles.replace(activities,rules,true);
+        saveFlash(flash);
+        if (config != null)
+        {
+            config.setConfiguration(GROUP,"rows",rowCount);
+            config.setConfiguration(GROUP,"menuRows",height);
+            config.setConfiguration(GROUP,"hints",suggestions);
+            config.setConfiguration(GROUP,"fuzzySearch",typos);
+        }
+        rows = rowCount;
+        menuRows = height;
+        hints = suggestions;
+        fuzzy = typos;
+        store(GLOBAL,shared);
+        for (Rule r : rules)
+            if (local.has(r.id) || !changed(r).isEmpty())
+                store(r,local.has(r.id) ? local.getAsJsonObject(r.id) : new JsonObject());
+        return true;
+    }
+
+    synchronized Set<String> changed(Rule r)
+    {
+        get(r);
+        return new TreeSet<>(overrides.get(r.id).keySet());
+    }
+
+    synchronized void inherit(Rule r,String field)
+    {
+        get(r);
+        JsonObject changes = overrides.get(r.id);
+        changes.remove(field);
+        store(r,changes);
+    }
+
+    synchronized String source(Rule r,String key)
+    {
+        if (changed(r).contains(key)) return "Custom";
+        return global.has(key) ? "Global" : "Default";
     }
 
     synchronized void reset(Rule r)

@@ -12,6 +12,7 @@ final class Signals
     private static final Pattern SCALES = Pattern.compile("scales:\\s*([\\d,]+)");
     private static final Pattern DARTS = Pattern.compile("darts?:.*?([\\d,]+)");
     final Map<String,Integer> end = new HashMap<>(), charges = new HashMap<>();
+    final Map<String,Integer> chargeTick = new HashMap<>();
     final Map<String,Integer> peaks = new HashMap<>();
     final Map<String,Integer> uses = new HashMap<>();
     final Map<String,Integer> xp = new HashMap<>();
@@ -25,12 +26,17 @@ final class Signals
     int styleAt = -100000;
     int remaining(String title, int tick) { return Math.max(0, end.getOrDefault(title, 0) - tick); }
 
+    private void record(int tick,String item,int count)
+    {
+        chargeTick.put(item,tick);
+        charges.put(item,count);
+    }
+
     void message(String line, int tick, int magic, Inventory bag, List<Rule> rules)
     {
         String m = line.toLowerCase(Locale.ROOT);
         if (m.startsWith("you have run out of prayer points"))
             end.put("Prayer depleted",tick + 14);
-        if (m.equals("the sire has been disorientated temporarily.")) end.put("Abyssal Sire stun",tick+46);
         if (m.contains("a power-up has spawned:"))
             for (String power : new String[]{"Power surge","Recurrent damage","Zapper","Ultimate force"})
                 if (m.contains(power.toLowerCase(Locale.ROOT))) end.put(power,tick+15);
@@ -75,23 +81,23 @@ final class Signals
                 break;
             }
         }
-        if (m.contains("ring of recoil") && m.contains("shattered")) charges.put("ring of recoil",0);
-        if (m.contains("your blowpipe needs to be charged")) charges.put("toxic blowpipe",0);
+        if (m.contains("ring of recoil") && m.contains("shattered")) record(tick,"ring of recoil",0);
+        if (m.contains("your blowpipe needs to be charged")) record(tick,"toxic blowpipe",0);
         if (m.contains("more pieces of iron ore")) subject = "ring of forging";
         if (m.contains("more pieces of soft clay")) subject = "bracelet of clay";
         if (subject.isEmpty()) return;
         Matcher charge = CHARGE.matcher(m);
-        if (charge.find()) charges.put(subject, number(charge.group(1)));
+        if (charge.find()) record(tick,subject, number(charge.group(1)));
         else if (m.contains("crumbles to dust") || m.contains("crumbled to dust") || m.contains("disintegrated")
             || m.contains("run out of charges") || m.contains("no charges left") || m.contains("run out of zulrah"))
-            charges.put(subject, 0);
+            record(tick,subject, 0);
         if (subject.equals("toxic blowpipe") || subject.equals("serpentine helm"))
         {
             Matcher scales = SCALES.matcher(m);
-            if (scales.find()) charges.put(subject, number(scales.group(1)));
+            if (scales.find()) record(tick,subject, number(scales.group(1)));
             Matcher darts = DARTS.matcher(m);
-            if (m.contains("darts: none")) charges.put("blowpipe darts", 0);
-            else if (darts.find()) charges.put("blowpipe darts", number(darts.group(1)));
+            if (m.contains("darts: none")) record(tick,"blowpipe darts", 0);
+            else if (darts.find()) record(tick,"blowpipe darts", number(darts.group(1)));
         }
     }
 

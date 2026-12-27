@@ -37,10 +37,20 @@ final class SettingHelp
     {
         switch (name)
         {
+            case "Activity": return "Auto follows raids, Nightmare Zone, recent combat style and skilling. Standard uses your own rules. Custom starts empty.";
+            case "Use seconds left": case "Time left (s)": return "Estimate the time until Prayer runs out at the current drain rate. No countdown when nothing is draining.";
+            case "Prefer one potion": return "Pick one enabled potion per boost family. Rank each potion in Live status and snooze. Higher numbers win.";
+            case "Use next if missing": return "Skip higher-ranked potions that are not in your inventory.";
+            case "Hide covered boosts": return "Suppress equivalent boost reminders while a Divine effect is running.";
+            case "Favourite": return "Include this rule in the Favourites category.";
+            case "Keep 50 events": return "Keep recent alert changes in memory until logout, a world hop or Reset alerts.";
+            case "Quiet (priority 4-5)": return "Temporarily hide alerts with priority below four.";
+            case "Play sound": case "Sound": return "Select a built-in effect or a WAV file from the notifications folder.";
             case "Smart Reminders": return "Pick a category and search by name. On and Off show the status of each rule. Changes save automatically. Pause affects all rules. Reset alerts clears tracking without changing your settings.";
             case "Fuzzy search": return "Find similar spellings and words in any order. Try goadign for Goading potion. Exact text matches come first. Turn off to require the typed phrase in the name or category.";
             case "Stack rows": return "Show 1 to 12 rows at once. Higher priorities appear first. Extra pages rotate every six game ticks. Hold Alt to drag the stack.";
             case "Check other plugins": return "Choose Possible duplicates to see which known plugins may also alert you. Review their settings before turning anything off. This check never changes another plugin.";
+            case "Base enabled": return "Your standard rule. Activity overrides can enable or disable this separately.";
             case "Enabled": return "Turn this rule on or off. All selected conditions must be met." +
                 (r.group.equals("Random events") ? " Each visitor starts off. Only visitors targeting you count." : "");
             case "Use % boost remaining": return "Compare the remaining boost to the highest observed boost. Changing units resets the threshold to 0.";
