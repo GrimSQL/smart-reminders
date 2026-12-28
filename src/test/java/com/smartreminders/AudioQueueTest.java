@@ -6,6 +6,10 @@ import java.util.HashSet;
 import java.util.Set;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import org.mockito.ArgumentCaptor;
+import static org.mockito.Mockito.*;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -36,7 +40,8 @@ public class AudioQueueTest
     {
         net.runelite.client.audio.AudioPlayer player = org.mockito.Mockito.mock(net.runelite.client.audio.AudioPlayer.class);
         java.util.concurrent.LinkedBlockingQueue<String> results = new java.util.concurrent.LinkedBlockingQueue<>();
-        try (AudioQueue queue = new AudioQueue(player))
+        ScheduledExecutorService executor = java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
+        try (AudioQueue queue = new AudioQueue(player, executor))
         {
             queue.play("Click",50,results::add);
             queue.play("Bell",0,results::add);
@@ -46,6 +51,35 @@ public class AudioQueueTest
                 org.mockito.ArgumentMatchers.floatThat(db -> Math.abs(db + 6.0206f) < 0.001f));
             org.mockito.Mockito.verifyNoMoreInteractions(player);
         }
+        finally { executor.shutdownNow(); }
+    }
+
+    @Test
+    public void waitsForScheduledCompletionAndDiscardsStaleSounds() throws Exception
+    {
+        ScheduledExecutorService executor = mock(ScheduledExecutorService.class);
+        net.runelite.client.audio.AudioPlayer player = mock(net.runelite.client.audio.AudioPlayer.class);
+        ArgumentCaptor<Runnable> start = ArgumentCaptor.forClass(Runnable.class);
+        ArgumentCaptor<Runnable> finish = ArgumentCaptor.forClass(Runnable.class);
+        java.util.List<String> results = new java.util.ArrayList<>();
+        try (AudioQueue queue = new AudioQueue(player, executor))
+        {
+            queue.play("Ping", 100, results::add);
+            queue.play("Bell", 100, results::add);
+            verify(executor).execute(start.capture());
+            start.getValue().run();
+            verify(executor).schedule(finish.capture(), eq(280L), eq(TimeUnit.MILLISECONDS));
+            verifyNoMoreInteractions(executor);
+            assertTrue(results.isEmpty());
+            queue.clear();
+            queue.play("Click", 100, results::add);
+            finish.getValue().run();
+            verify(executor, times(2)).execute(start.capture());
+        }
+        start.getValue().run();
+        assertTrue(results.isEmpty());
+        verify(player).play(any(java.io.InputStream.class), eq(0f));
+        verifyNoMoreInteractions(player, executor);
     }
 
     @Test

@@ -55,6 +55,7 @@ public class SmartRemindersPlugin extends Plugin
     final ReminderSession session = new ReminderSession();
     Overlap overlap;
     @Inject private net.runelite.client.audio.AudioPlayer audioPlayer;
+    @Inject private java.util.concurrent.ScheduledExecutorService executor;
     AudioQueue audio;
     Tracker tracker;
     private NavigationButton button;
@@ -87,7 +88,7 @@ public class SmartRemindersPlugin extends Plugin
         profiles = new ActivityProfiles(config,gson);
         profiles.load(catalogue.rules);
         tracker = new Tracker(client, items, catalogue);
-        audio = new AudioQueue(audioPlayer);
+        audio = new AudioQueue(audioPlayer, executor);
         overlap = new Overlap(config,plugins,catalogue,prefs);
         bell = ImageUtil.loadImageResource(SmartRemindersPlugin.class, "icon.png");
         panel = new SmartRemindersPanel(this);

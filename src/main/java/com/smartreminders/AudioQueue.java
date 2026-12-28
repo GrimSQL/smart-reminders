@@ -2,6 +2,7 @@ package com.smartreminders;
 
 import java.io.*;
 import java.nio.file.*;
+import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.*;
@@ -18,9 +19,16 @@ final class AudioQueue implements AutoCloseable
     private static final int MAX_BYTES = 4_000_000;
     private final AudioPlayer player;
 
-    AudioQueue(AudioPlayer player)
+    private final ScheduledExecutorService executor;
+    private final ArrayDeque<Runnable> pending = new ArrayDeque<>();
+    private boolean active;
+    private boolean closed;
+    private long generation;
+
+    AudioQueue(AudioPlayer player, ScheduledExecutorService executor)
     {
         this.player = player;
+        this.executor = executor;
     }
 
     private static final Map<String, byte[]> SOUNDS = new LinkedHashMap<>();
@@ -63,13 +71,6 @@ final class AudioQueue implements AutoCloseable
         wav.putInt(0x61746164).putInt(pcm.length).put(pcm);
         return wav.array();
     }
-
-    private final ThreadPoolExecutor worker = new ThreadPoolExecutor(1, 1, 5, TimeUnit.SECONDS,
-        new ArrayBlockingQueue<>(8), r -> {
-            Thread t = new Thread(r, "Smart Reminders sounds");
-            t.setDaemon(true);
-            return t;
-        }, new ThreadPoolExecutor.DiscardOldestPolicy());
 
     static boolean safe(String name)
     {
@@ -141,30 +142,68 @@ final class AudioQueue implements AutoCloseable
         return Files.createDirectories(RuneLite.RUNELITE_DIR.toPath().resolve("notifications"));
     }
 
-    void play(String name, int volume, Consumer<String> result)
+    synchronized void play(String name, int volume, Consumer<String> result)
     {
         if (!safe(name)) { result.accept("Choose a built-in sound or a WAV in .runelite/notifications"); return; }
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(6);
-        worker.execute(() -> {
-            if (System.nanoTime() > deadline) return;
-            try
-            {
-                if (volume <= 0) { result.accept("Sound muted"); return; }
-                byte[] wav = load(name);
-                long millis = durationMillis(wav);
-                float gain = (float)(20 * Math.log10(Math.min(volume,100) / 100.0));
-                player.play(new ByteArrayInputStream(wav),gain);
-                Thread.sleep(millis);
-                result.accept("Sound played");
-            }
-            catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-            catch (Exception e)
-            {
-                result.accept(isBuiltIn(name) ? "Check audio output." : "Check audio output and WAV file (PCM, 5s, 4 MB max).");
-            }
-        });
+        if (closed) return;
+        long ticket = generation;
+        if (pending.size() == 8) pending.removeFirst();
+        pending.addLast(() -> start(name, volume, result, deadline, ticket));
+        if (!active) advance();
     }
 
-    void clear() { worker.getQueue().clear(); }
-    @Override public void close() { worker.shutdownNow(); }
+    private synchronized void advance()
+    {
+        active = !pending.isEmpty();
+        if (active) executor.execute(pending.removeFirst());
+    }
+
+    private void start(String name, int volume, Consumer<String> result, long deadline, long ticket)
+    {
+        boolean scheduled = false;
+        try
+        {
+            if (System.nanoTime() - deadline > 0) return;
+            if (volume <= 0) { report(ticket, result, "Sound muted"); return; }
+            byte[] wav = load(name);
+            long millis = durationMillis(wav);
+            float gain = (float)(20 * Math.log10(Math.min(volume,100) / 100.0));
+            synchronized (this)
+            {
+                if (ticket != generation) return;
+                player.play(new ByteArrayInputStream(wav), gain);
+            }
+            executor.schedule(() -> {
+                try { report(ticket, result, "Sound played"); }
+                finally { advance(); }
+            }, millis, TimeUnit.MILLISECONDS);
+            scheduled = true;
+        }
+        catch (Exception e)
+        {
+            report(ticket, result, isBuiltIn(name) ? "Check audio output." : "Check audio output and WAV file (PCM, 5s, 4 MB max).");
+        }
+        finally
+        {
+            if (!scheduled) advance();
+        }
+    }
+
+    private synchronized void report(long ticket, Consumer<String> result, String message)
+    {
+        if (ticket == generation) result.accept(message);
+    }
+
+    synchronized void clear()
+    {
+        generation++;
+        pending.clear();
+    }
+
+    @Override public synchronized void close()
+    {
+        closed = true;
+        clear();
+    }
 }
