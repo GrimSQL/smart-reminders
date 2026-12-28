@@ -40,7 +40,4 @@ tasks.register('run', JavaExec) {
 	jvmArgs "-ea"
 	def profile = layout.projectDirectory.dir('test-profile')
 	systemProperty 'user.home', profile.asFile.absolutePath
-	doFirst {
-		profile.dir('.runelite/notifications').asFile.mkdirs()
-	}
 }

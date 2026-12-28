@@ -1,7 +1,8 @@
 package com.smartreminders;
 
 import java.io.*;
-import java.nio.file.*;
+import java.nio.file.LinkOption;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -11,7 +12,7 @@ import java.util.function.DoubleUnaryOperator;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import net.runelite.client.audio.AudioPlayer;
-import net.runelite.client.RuneLite;
+import net.runelite.client.util.Filepath;
 
 final class AudioQueue implements AutoCloseable
 {
@@ -25,9 +26,17 @@ final class AudioQueue implements AutoCloseable
     private boolean closed;
     private long generation;
 
-    AudioQueue(AudioPlayer player, ScheduledExecutorService executor)
+    interface SoundDirectory
+    {
+        Filepath get() throws IOException;
+    }
+
+    private final SoundDirectory directory;
+
+    AudioQueue(AudioPlayer player, ScheduledExecutorService executor, SoundDirectory directory)
     {
         this.player = player;
+        this.directory = directory;
         this.executor = executor;
     }
 
@@ -87,13 +96,17 @@ final class AudioQueue implements AutoCloseable
         return name != null && name.matches("[a-zA-Z0-9 _().-]{1,120}\\.[wW][aA][vV]") && !name.contains("..");
     }
 
-    static byte[] load(String name) throws IOException
+    static byte[] load(String name, SoundDirectory directory) throws IOException
     {
         if (isBuiltIn(name)) return SOUNDS.get(name);
         if (!safeWav(name)) throw new IOException();
-        Path path = directory().resolve(name);
-        if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) throw new IOException();
-        try (InputStream stream = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS))
+        return readWav(directory.get().joinSegment(name));
+    }
+
+    private static byte[] readWav(Filepath path) throws IOException
+    {
+        if (!path.isFile()) throw new IOException();
+        try (InputStream stream = path.openInputStream(LinkOption.NOFOLLOW_LINKS))
         {
             byte[] wav = stream.readNBytes(MAX_BYTES + 1);
             if (wav.length > MAX_BYTES) throw new IOException();
@@ -137,14 +150,22 @@ final class AudioQueue implements AutoCloseable
         throw new IOException();
     }
 
-    static Path directory() throws IOException
+    static void importWav(Filepath source, Filepath dir) throws IOException
     {
-        return Files.createDirectories(RuneLite.RUNELITE_DIR.toPath().resolve("notifications"));
+        String name = source.getFileName();
+        if (!safeWav(name)) throw new IOException();
+        Filepath target = dir.joinSegment(name);
+        byte[] wav = readWav(source);
+        durationMillis(wav);
+        if (!target.equals(source))
+        {
+            target.write(wav, StandardOpenOption.CREATE_NEW);
+        }
     }
 
     synchronized void play(String name, int volume, Consumer<String> result)
     {
-        if (!safe(name)) { result.accept("Choose a built-in sound or a WAV in .runelite/notifications"); return; }
+        if (!safe(name)) { result.accept("Choose a built-in sound or a WAV in the sounds folder"); return; }
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(6);
         if (closed) return;
         long ticket = generation;
@@ -166,7 +187,7 @@ final class AudioQueue implements AutoCloseable
         {
             if (System.nanoTime() - deadline > 0) return;
             if (volume <= 0) { report(ticket, result, "Sound muted"); return; }
-            byte[] wav = load(name);
+            byte[] wav = load(name, directory);
             long millis = durationMillis(wav);
             float gain = (float)(20 * Math.log10(Math.min(volume,100) / 100.0));
             synchronized (this)

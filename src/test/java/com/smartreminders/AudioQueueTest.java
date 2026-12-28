@@ -15,9 +15,30 @@ import static org.junit.Assert.*;
 
 public class AudioQueueTest
 {
+    private static final AudioQueue.SoundDirectory NO_FILES = () -> { throw new AssertionError("Unexpected disk access"); };
+
+    @org.junit.Rule public org.junit.rules.TemporaryFolder temp = new org.junit.rules.TemporaryFolder();
+
+    @Test
+    public void importsOnlyValidWavsAndNeverOverwritesExistingSounds() throws Exception
+    {
+        net.runelite.client.util.Filepath dir = net.runelite.client.util.Filepath.Unchecked.getRooted(temp.newFolder().toPath());
+        net.runelite.client.util.Filepath source = net.runelite.client.util.Filepath.Unchecked.getRooted(temp.newFile("magic.wav").toPath());
+        source.write(new byte[50]);
+        assertThrows(IOException.class, () -> AudioQueue.importWav(source, dir));
+        assertFalse(dir.joinSegment("magic.wav").exists());
+        byte[] ping = AudioQueue.load("Ping", NO_FILES);
+        source.write(ping);
+        AudioQueue.importWav(source, dir);
+        source.write(AudioQueue.load("Click", NO_FILES));
+        assertThrows(java.nio.file.FileAlreadyExistsException.class, () -> AudioQueue.importWav(source, dir));
+        AudioQueue.importWav(dir.joinSegment("magic.wav").rooted(), dir);
+        assertArrayEquals(ping, AudioQueue.load("magic.wav", () -> dir));
+    }
+
     private static AudioInputStream decode(String name) throws Exception
     {
-        byte[] wav = AudioQueue.load(name);
+        byte[] wav = AudioQueue.load(name, NO_FILES);
         assertTrue(AudioQueue.durationMillis(wav) > 0);
         return javax.sound.sampled.AudioSystem.getAudioInputStream(new java.io.ByteArrayInputStream(wav));
     }
@@ -25,7 +46,7 @@ public class AudioQueueTest
     @Test
     public void rejectsTruncatedAndLongClips() throws Exception
     {
-        byte[] wav = AudioQueue.load("Ping").clone();
+        byte[] wav = AudioQueue.load("Ping", NO_FILES).clone();
         assertEquals(280,AudioQueue.durationMillis(wav));
         assertThrows(IOException.class,() -> AudioQueue.durationMillis(java.util.Arrays.copyOf(wav,45)));
         ByteBuffer fields = ByteBuffer.wrap(wav).order(java.nio.ByteOrder.LITTLE_ENDIAN);
@@ -41,7 +62,7 @@ public class AudioQueueTest
         net.runelite.client.audio.AudioPlayer player = org.mockito.Mockito.mock(net.runelite.client.audio.AudioPlayer.class);
         java.util.concurrent.LinkedBlockingQueue<String> results = new java.util.concurrent.LinkedBlockingQueue<>();
         ScheduledExecutorService executor = java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
-        try (AudioQueue queue = new AudioQueue(player, executor))
+        try (AudioQueue queue = new AudioQueue(player, executor, NO_FILES))
         {
             queue.play("Click",50,results::add);
             queue.play("Bell",0,results::add);
@@ -62,7 +83,7 @@ public class AudioQueueTest
         ArgumentCaptor<Runnable> start = ArgumentCaptor.forClass(Runnable.class);
         ArgumentCaptor<Runnable> finish = ArgumentCaptor.forClass(Runnable.class);
         java.util.List<String> results = new java.util.ArrayList<>();
-        try (AudioQueue queue = new AudioQueue(player, executor))
+        try (AudioQueue queue = new AudioQueue(player, executor, NO_FILES))
         {
             queue.play("Ping", 100, results::add);
             queue.play("Bell", 100, results::add);
@@ -122,7 +143,7 @@ public class AudioQueueTest
         for (String name : new String[]{null, "", "ping", "Ping ", "../Ping", "../Ping.wav", "Ping.mp3"})
         {
             assertFalse(AudioQueue.safe(name));
-            assertThrows(IOException.class, () -> AudioQueue.load(name));
+            assertThrows(IOException.class, () -> AudioQueue.load(name, NO_FILES));
         }
     }
 }

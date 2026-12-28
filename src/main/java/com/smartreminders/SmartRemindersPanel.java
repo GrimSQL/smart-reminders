@@ -10,6 +10,7 @@ import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.client.util.ImageUtil;
+import net.runelite.client.util.Filepath;
 import net.runelite.client.util.SwingUtil;
 import static com.smartreminders.Rule.*;
 
@@ -519,7 +520,7 @@ final class SmartRemindersPanel extends PluginPanel
             edit();
         });
         form.add(new JLabel(wrap(globalMode ? "Default sound for all reminders" : "Sound for " + RulePicker.name(r))));
-        if (!AudioQueue.isBuiltIn(o.file)) field(".runelite/notifications/",o.file,v -> o.file=v);
+        if (!AudioQueue.isBuiltIn(o.file)) field("WAV filename",o.file,v -> o.file=v);
         JPanel files = new JPanel(new GridLayout(1,2,4,0));
         files.setOpaque(false);
         files.add(button("Choose WAV",() -> sounds(false)));
@@ -592,33 +593,36 @@ final class SmartRemindersPanel extends PluginPanel
     {
         try
         {
-            java.nio.file.Path dir = AudioQueue.directory();
+            Filepath dir = plugin.soundDirectory();
             if (showPath)
             {
-                JTextField path = new JTextField(dir.toAbsolutePath().toString(), 32);
+                JTextField path = new JTextField(dir.toString(), 32);
                 path.setEditable(false);
                 path.selectAll();
-                JOptionPane.showMessageDialog(this, path, "Notifications folder", JOptionPane.PLAIN_MESSAGE);
+                JOptionPane.showMessageDialog(this, path, "Smart Reminders sounds", JOptionPane.PLAIN_MESSAGE);
                 return;
             }
-            JFileChooser chooser = new JFileChooser(dir.toFile());
-            chooser.setAcceptAllFileFilterUsed(false);
-            chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("WAV audio","wav"));
-            if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
-            java.nio.file.Path file = chooser.getSelectedFile().toPath();
-            String name = file.getFileName().toString();
-            if (!AudioQueue.safeWav(name) || !java.nio.file.Files.isSameFile(file.getParent(),dir)
-                || !java.nio.file.Files.isRegularFile(file,java.nio.file.LinkOption.NOFOLLOW_LINKS))
+            java.util.List<Filepath> files = new Filepath.Chooser().setIsOpen().setAcceptsFiles()
+                .setCurrentDirectory(dir).addExtensionFilter("WAV audio", "wav").showDialog(this);
+            if (files == null || files.isEmpty()) return;
+            Filepath file = files.get(0);
+            String name = file.getFileName();
+            if (!AudioQueue.safeWav(name))
             {
-                feedback("Choose a WAV directly in the notifications folder.");
+                feedback("Choose a WAV with a simple filename.");
                 return;
             }
+            if (!dir.joinSegment(name).equals(file) && JOptionPane.showConfirmDialog(this,
+                "Copy " + name + " into the Smart Reminders sounds folder?", "Import WAV",
+                JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+            AudioQueue.importWav(file, dir);
             o.file = name;
             o.sound = true;
             save();
             edit();
         }
-        catch (java.io.IOException ex) { feedback("Unable to open the notifications folder."); }
+        catch (java.nio.file.FileAlreadyExistsException ex) { feedback("Name already in use. Rename the WAV or select the existing file."); }
+        catch (java.io.IOException | IllegalArgumentException ex) { feedback("Check the sounds folder and WAV file (PCM, 5s, 4 MB max)."); }
     }
 
     void feedback(String msg) { SwingUtilities.invokeLater(() -> feedback.setText(wrap(msg))); }

@@ -45,7 +45,7 @@ final class SettingHelp
             case "Favourite": return "Include this rule in the Favourites category.";
             case "Keep 50 events": return "Keep recent alert changes in memory until logout, a world hop or Reset alerts.";
             case "Quiet (priority 4-5)": return "Temporarily hide alerts with priority below four.";
-            case "Play sound": case "Sound": return "Select a built-in effect or a WAV file from the notifications folder.";
+            case "Play sound": case "Sound": return "Select a built-in effect or a WAV file from the Smart Reminders sounds folder.";
             case "Smart Reminders": return "Pick a category and search by name. On and Off show the status of each rule. Changes save automatically. Pause affects all rules. Reset alerts clears tracking without changing your settings.";
             case "Fuzzy search": return "Find similar spellings and words in any order. Try goadign for Goading potion. Exact text matches come first. Turn off to require the typed phrase in the name or category.";
             case "Stack rows": return "Show 1 to 12 rows at once. Higher priorities appear first. Extra pages rotate every six game ticks. Hold Alt to drag the stack.";
@@ -98,7 +98,7 @@ final class SettingHelp
             case "Repeat (s)": return "Send again at this interval while the alert is active. Set 0 for one notification per phase. Show for must be longer than the interval or 0.";
             case "Show for (s)": return "Set 0 to keep the alert until resolved. A positive duration also stops repeats once that time has passed.";
             case "Custom WAV": return "Play a local sound for this rule. Simultaneous sounds queue in order. Use Test sound to check the file and volume.";
-            case ".runelite/notifications/": return "Put a PCM WAV in this folder under the active client's home. Enter just the filename, for example prayer.wav. Maximum 5 seconds and 4 MB.";
+            case "WAV filename": return "Use Choose WAV to import a PCM WAV into the sounds folder. Enter just the filename, for example prayer.wav. Maximum 5 seconds and 4 MB.";
             case "Volume (%)": return "Adjust this WAV only. Some audio mixers do not support volume changes.";
             case "Custom text": return "Replace the rule title with your own wording. Leave blank for the original title. Choose Custom below to edit colours, font size and opacity.";
             case "Font size": return "Choose a size from 11 to 22 for this rule. Use Preview stack in game to check longer titles.";

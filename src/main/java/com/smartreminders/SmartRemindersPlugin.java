@@ -22,7 +22,7 @@ import net.runelite.client.util.*;
 import static com.smartreminders.Engine.*;
 import static com.smartreminders.Rule.Options;
 
-@PluginDescriptor(name="Smart Reminders", description="Alerts for potions, gear charges, skills and random events with custom sounds. Open the bell to configure.",
+@PluginDescriptor(name="Smart Reminders", internalName="smart-reminders", description="Alerts for potions, gear charges, skills and random events with custom sounds. Open the bell to configure.",
     tags={
         "alerts","notifications","buffs","boosts","timers","cooldowns","potions","divine","super",
         "combat","magic","ranging","prayer","regeneration","goading","surge","stamina","antifire",
@@ -82,13 +82,20 @@ public class SmartRemindersPlugin extends Plugin
 
     @Provides SmartRemindersConfig provideConfig(ConfigManager manager) { return manager.getConfig(SmartRemindersConfig.class); }
 
+    net.runelite.client.util.Filepath soundDirectory() throws java.io.IOException
+    {
+        net.runelite.client.util.Filepath dir = getPluginDirectory().joinSegment("sounds");
+        dir.createDirectories();
+        return dir;
+    }
+
     @Override protected void startUp()
     {
         prefs = new Preferences(config,gson);
         profiles = new ActivityProfiles(config,gson);
         profiles.load(catalogue.rules);
         tracker = new Tracker(client, items, catalogue);
-        audio = new AudioQueue(audioPlayer, executor);
+        audio = new AudioQueue(audioPlayer, executor, this::soundDirectory);
         overlap = new Overlap(config,plugins,catalogue,prefs);
         bell = ImageUtil.loadImageResource(SmartRemindersPlugin.class, "icon.png");
         panel = new SmartRemindersPanel(this);
