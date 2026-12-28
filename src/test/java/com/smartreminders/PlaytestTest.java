@@ -127,7 +127,7 @@ public class PlaytestTest
         when(client.getVarpValue(VarPlayerID.DROPCANNON)).thenReturn(4);
         when(client.getVarpValue(VarPlayerID.ROCKTHROWER)).thenReturn(5);
         Alert a=sample(low,warning);
-        assertEquals("5 left / warn at 5",a.detail);
+        assertEquals("5 left",a.detail);
         assertEquals(2,a.icon);
         t.engine.dismiss(a);
         assertNull(sample(low,warning));
@@ -139,7 +139,7 @@ public class PlaytestTest
         assertNull(sample(low,warning));
         warning.limit=8;
         when(client.getVarpValue(VarPlayerID.ROCKTHROWER)).thenReturn(7);
-        assertEquals("7 left / warn at 8",sample(low,warning).detail);
+        assertEquals("7 left",sample(low,warning).detail);
     }
 
     @Test public void earlyCriticalDoesNotSuppressEmpty()
@@ -151,10 +151,12 @@ public class PlaytestTest
         when(client.getVarpValue(VarPlayerID.ROCKTHROWER)).thenReturn(2,1,0);
         Alert warning = sample(r,o);
         assertEquals("Cannon critical",warning.text);
+        assertEquals("2 left",warning.detail);
         t.engine.dismiss(warning);
         assertNull(sample(r,o));
         Alert empty = sample(r,o);
         assertEquals("Cannon empty",empty.text);
+        assertEquals("0 left",empty.detail);
         assertTrue(empty.notify);
     }
 

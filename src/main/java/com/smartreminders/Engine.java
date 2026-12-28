@@ -121,15 +121,20 @@ final class Engine
         if (send) s.sent = tick;
         String text = o.message.isEmpty() ? r.title : o.message;
         String detail = in.detail;
-        if (r.title.equals("Cannon low")) detail = in.value + " left / warn at " + o.limit;
+        if (r.title.equals("Cannon low")) detail = in.value + " left";
         else if (r.title.equals("Cannon empty"))
         {
             if (in.value == 2 && o.message.isEmpty()) text = "Cannon critical";
-            if (o.limit > 0) detail += " / warn at " + o.limit;
         }
+        else if (early)
+            detail = o.countdown ? in.seconds + "s" : "Soon";
         else if (timer)
-            detail = early ? (o.countdown ? in.seconds + "s" : "Soon") :
-                last ? "Last dose" : r.ready ? "Ready" : s.armed ? "Expired" : "Not active";
+        {
+            detail = last ? "Last dose" : r.ready ? "Ready" : !s.armed ? "Not active" :
+                in.present && PotionParty.potion(r) ? "Pot now" : "Expired";
+            if (s.armed && r.timed() && o.countdown && o.warn > 0 && tick == s.start)
+                detail = "0s - " + detail;
+        }
         else if (r.type == Type.BOOST && (o.limit == 0 || (o.percentage && in.value == 0)) && !r.item.isEmpty())
             detail = "Not boosted";
         else if (detail.isEmpty() && r.type != Type.EVENT)

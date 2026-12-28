@@ -45,6 +45,11 @@ final class Rule
 
     boolean heart() { return title.equals("Imbued heart") || title.equals("Saturated heart"); }
 
+    boolean timed()
+    {
+        return type == Type.TIMER && (scale > 0 || title.equals("Thrall") || title.equals("Liquid adrenaline"));
+    }
+
     boolean cannonAmmo() { return title.equals("Cannon low") || title.equals("Cannon empty"); }
 
     boolean potionBoost()
@@ -92,6 +97,7 @@ final class Rule
                 previous = false;
                 heartTimer = true;
             }
+            if (r == GLOBAL || r.timed()) warn = 5;
             if (r.title.equals("Cannon despawn")) warn = 60;
             if (r.area == Area.NMZ && r.type == Type.TIMER) warn = 10;
             if (r.type == Type.LOW || r.type == Type.CHARGES) colour = 0xffb858;

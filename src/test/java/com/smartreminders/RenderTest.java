@@ -59,7 +59,7 @@ public class RenderTest
         dir.mkdirs();
         List<Alert> alerts = new ArrayList<>();
         String[] names={"Prayer regeneration potion","Goading potion","Genie","Cannon low","Amulet of blood fury"};
-        String[] values={"8s","Expired","Random","5","Seen 500"};
+        String[] values={"5s","0s - Pot now","Random","5 left","Seen 500"};
         for (int i=0;i<5;i++)
         {
             String name=names[i];

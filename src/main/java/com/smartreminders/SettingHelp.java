@@ -12,7 +12,7 @@ final class SettingHelp
             case "Task complete": description = "Slayer task completion. Appears for about seven seconds when the remaining kill count drops from a positive number to zero. A cancelled task can also reset the counter."; break;
             case "Task remaining": description = "Warn when the remaining kills on your Slayer task reach the selected limit."; break;
             case "Prayer depleted": description = "The game reported that your prayer points ran out. Manually switching prayers off does not trigger this."; break;
-            case "Cannon low": description = "Show the loaded cannonball count and warning threshold. The default is five remaining. The empty alert takes over at zero."; break;
+            case "Cannon low": description = "Show the number of cannonballs left. Set the warning threshold under At or below. The default is five remaining. The empty alert takes over at zero."; break;
             case "Cannon empty": description = "Default 0 warns when empty. Set a higher value for an extra critical alert before zero. Keep it below Cannon low. Reloading clears the warning."; break;
             case "Special attack": description = "Notify when your special attack energy reaches the chosen percentage."; break;
             default:
@@ -62,7 +62,7 @@ final class SettingHelp
             case "At or below": return "Alert at this value or lower" +
                 ". Range 0 to " + r.max + ". Default " + r.threshold + "." +
                 (r.type == Rule.Type.CHARGES ? " Uses the last reported count. Use Check on the item to refresh it." : "");
-            case "Warn early (s)": return "Only affects " + r.title + ". Set 10 for a warning in the final ten seconds and another at expiry. Set 0 for expiry only.";
+            case "Warn early (s)": return "Start the countdown this many seconds before expiry. Set 0 for expiry only.";
             case "Only in combat": return "Require recent combat, such as a hit or Hitpoints XP. Idle timeout sets how long that evidence counts.";
             case "Hide when idle": return "Hide the alert after a period without movement, animation, actions, XP or combat. The effect timer continues to run.";
             case "Idle timeout (s)": return "How long recent activity counts for this rule. Match activity, Only in combat and Hide when idle use this window. For example, 30 keeps a match for 30 seconds after the last signal.";

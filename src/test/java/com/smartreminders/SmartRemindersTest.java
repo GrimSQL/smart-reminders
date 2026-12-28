@@ -29,14 +29,14 @@ public class SmartRemindersTest
         assertNull(poll(r,o));
         t.signals.combat=t.tick;
         assertEquals("Not active",poll(r,o).detail);
-        bit(r.bit,1);
+        bit(r.bit,10);
         assertNull(poll(r,o));
         t.initial=false;
         when(client.getVarpValue(net.runelite.api.gameval.VarPlayerID.DROPCANNON)).thenReturn(4);
         t.signals.xp.put("RANGED",100);
         t.xp(Skill.RANGED,130);
         bit(r.bit,0);
-        assertEquals("Expired",poll(r,o).detail);
+        assertEquals("0s - Pot now",poll(r,o).detail);
         for(int i=0;i<60;i++)
         {
             t.signals.combat=t.tick;
@@ -79,10 +79,34 @@ public class SmartRemindersTest
         before.warn=9;
         prefs.save(a,before);
         assertEquals(9,prefs.get(a).warn);
-        assertEquals(0,prefs.get(b).warn);
+        assertEquals(5,prefs.get(b).warn);
         assertEquals("",prefs.get(b).file);
         assertFalse(prefs.get(b).sound);
         assertTrue(prefs.get(b).pulse);
+    }
+
+    @Test public void zeroWarningAndHiddenSecondsSurviveCustomisation()
+    {
+        Rule r=find("Divine super combat potion");
+        Preferences prefs=new Preferences(null,new com.google.gson.Gson());
+        Options o=prefs.copy(r);
+        o.warn=0;
+        prefs.save(r,o);
+        Input in=new Input();
+        in.present=true;
+        in.value=8;
+        in.seconds=5;
+        assertNull(t.engine.update(r,prefs.get(r),in,1));
+        in.value=0;
+        assertEquals("Pot now",t.engine.update(r,prefs.get(r),in,9).detail);
+        o.warn=5;
+        o.countdown=false;
+        in.value=8;
+        assertEquals("Soon",t.engine.update(r,o,in,10).detail);
+        in.value=0;
+        assertEquals("Pot now",t.engine.update(r,o,in,18).detail);
+        assertEquals(60,new Options(find("Cannon despawn")).warn);
+        assertEquals(0,new Options(find("Super combat potion")).warn);
     }
 
     @Test public void fineCountdownAndEarlyWarning()
@@ -90,7 +114,7 @@ public class SmartRemindersTest
         Rule r=find("Prayer regeneration potion");
         Options o=new Options(r);
         o.showActive=true;
-        o.warn=5;
+        assertEquals(5,o.warn);
         t.bag.add(r.title+"(4)",30125,1);
         t.signals.combat=0;
         bit(r.bit,1);
@@ -98,9 +122,19 @@ public class SmartRemindersTest
         assertEquals("0:07",poll(r,o).detail);
         assertEquals("0:06",poll(r,o).detail);
         assertEquals("0:06",poll(r,o).detail);
-        assertEquals("5s",poll(r,o).detail);
+        for (String seconds : List.of("5s","5s","4s","3s","3s","2s","2s","1s"))
+        {
+            Alert a = poll(r,o);
+            assertEquals(seconds,a.detail);
+            assertEquals(t.tick == 5,a.notify);
+        }
         bit(r.bit,0);
-        assertEquals("Expired",poll(r,o).detail);
+        Alert due = poll(r,o);
+        assertEquals("0s - Pot now",due.detail);
+        assertTrue(due.notify);
+        Alert stillDue = poll(r,o);
+        assertEquals("Pot now",stillDue.detail);
+        assertFalse(stillDue.notify);
     }
 
     @Test public void specialAttackThreshold()
@@ -265,11 +299,11 @@ public class SmartRemindersTest
         t.bag.add(p.item+"(1)",1,1);
         t.bag.add(g.item+"(4)",2,1);
         t.signals.combat=0;
-        bit(p.bit,1);
+        bit(p.bit,2);
         bit(g.bit,1);
         Options po=new Options(p),go=new Options(g);
         assertNull(poll(p,po));
-        assertNull(poll(g,go));
+        assertEquals("4s",poll(g,go).detail);
         bit(g.bit,0);
         assertTrue(poll(g,go).notify);
         assertFalse(poll(g,go).notify);
@@ -347,7 +381,7 @@ public class SmartRemindersTest
         bit(r.bit,2);
         assertNull(poll(r,o));
         bit(r.bit,0);
-        assertEquals("Last dose",poll(r,o).detail);
+        assertEquals("0s - Last dose",poll(r,o).detail);
         t.tick+=12;
         assertNull(poll(r,o));
     }

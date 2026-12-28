@@ -436,7 +436,7 @@ final class SmartRemindersPanel extends PluginPanel
             String label = r.type == Type.BOOST ? "Level (0 = base)" : r.type == Type.HIGH ? "At or above" : "At or below";
             number(form,o.percentage ? "Remaining %" : label,o.limit,0,o.percentage ? 100 : r.max,n -> o.limit=n);
         }
-        if (r.type == Type.TIMER && (r.scale > 0 || r.title.equals("Thrall") || r.title.equals("Liquid adrenaline"))) number(form,"Warn early (s)",o.warn,0,1800,n -> o.warn=n);
+        if (r.timed()) number(form,"Warn early (s)",o.warn,0,1800,n -> o.warn=n);
         if (r.activity != Activity.ANY)
         {
             check(form,"Match " + r.activity.name().toLowerCase(Locale.ROOT),o.match,b -> o.match=b);
@@ -472,7 +472,7 @@ final class SmartRemindersPanel extends PluginPanel
         if (r.type == Type.TIMER || r.type == Type.BOOST || r.cannonAmmo())
             check(form,"Pulse alert slowly",o.pulse,b -> o.pulse=b);
         check(form,"Show icon",o.icon,b -> o.icon=b);
-        if (globalMode || r.type == Type.TIMER && (r.scale > 0 || r.title.equals("Thrall") || r.title.equals("Liquid adrenaline")))
+        if (globalMode || r.timed())
         {
             check(form,"Show seconds",o.countdown,b -> o.countdown=b);
             check(form,"Show timer while active",o.showActive,b -> o.showActive=b);

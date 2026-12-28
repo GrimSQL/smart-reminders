@@ -70,7 +70,7 @@ public class ActivityToolsTest
         in.value = in.seconds = 0;
         Alert expired = engine.update(divine,o,in,106);
         assertTrue(expired.notify);
-        assertEquals("Expired",expired.detail);
+        assertEquals("0s - Pot now",expired.detail);
         in.value = 500;
         in.seconds = 300;
         assertTrue(engine.update(divine,o,in,107).passive);
