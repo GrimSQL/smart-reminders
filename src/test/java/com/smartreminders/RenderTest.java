@@ -183,6 +183,9 @@ public class RenderTest
                 for (String tool : tools) findButton(panel,tool).doClick(0);
                 panel.setSize(242,panel.getPreferredSize().height);
                 layout(panel);
+                assertNotNull(findButton(panel,"Choose WAV"));
+                assertNotNull(findButton(panel,"Show path"));
+                assertNull(findButton(panel,"Open folder"));
                 BufferedImage toolsImage = new BufferedImage(242,panel.getHeight(),BufferedImage.TYPE_INT_RGB);
                 Graphics2D gTools = toolsImage.createGraphics();
                 panel.printAll(gTools);

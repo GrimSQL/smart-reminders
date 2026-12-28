@@ -523,7 +523,7 @@ final class SmartRemindersPanel extends PluginPanel
         JPanel files = new JPanel(new GridLayout(1,2,4,0));
         files.setOpaque(false);
         files.add(button("Choose WAV",() -> sounds(false)));
-        files.add(button("Open folder",() -> sounds(true)));
+        files.add(button("Show path",() -> sounds(true)));
         form.add(files);
         if (!globalMode && picker.grouped())
             form.add(button("Copy sound to group",this::confirmSound));
@@ -588,12 +588,19 @@ final class SmartRemindersPanel extends PluginPanel
         feedback("Sound copied to " + picker.category.getSelectedItem() + ".");
     }
 
-    private void sounds(boolean open)
+    private void sounds(boolean showPath)
     {
         try
         {
             java.nio.file.Path dir = AudioQueue.directory();
-            if (open) { net.runelite.client.util.LinkBrowser.open(dir.toString()); return; }
+            if (showPath)
+            {
+                JTextField path = new JTextField(dir.toAbsolutePath().toString(), 32);
+                path.setEditable(false);
+                path.selectAll();
+                JOptionPane.showMessageDialog(this, path, "Notifications folder", JOptionPane.PLAIN_MESSAGE);
+                return;
+            }
             JFileChooser chooser = new JFileChooser(dir.toFile());
             chooser.setAcceptAllFileFilterUsed(false);
             chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("WAV audio","wav"));
