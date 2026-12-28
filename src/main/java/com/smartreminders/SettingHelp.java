@@ -73,7 +73,7 @@ final class SettingHelp
             case "Require previous use": return r.type == Rule.Type.STOCK ?
                 "Wait until you have carried some of this supply before warning about low stock." :
                 "On waits for an observed use or active effect. Turn off to remind you when the item is in your inventory but the boost is missing.";
-            case "Pulse alert slowly": return "Gently brighten the alert every two seconds until resolved. This does not flash the entire screen.";
+            case "Pulse alert slowly": return "Pulse the row during countdown and briefly at expiry. Low ammo pulses yellow and empty pulses red. Custom styles keep your colour.";
             case "Show on screen": return "Show this reminder as a row on the game screen. Hold Alt to drag the stack. Turn off for just sound or chat.";
             case "Show icon": return "Show an item image beside the alert when available. Otherwise the bell is used.";
             case "Show seconds": return "Show seconds remaining during the early warning. Turn off to display Soon.";

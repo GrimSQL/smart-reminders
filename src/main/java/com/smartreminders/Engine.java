@@ -13,6 +13,7 @@ final class Engine
     {
         boolean armed, active, dismissed, passiveDismissed;
         int start, sent, phase;
+        long startedAt;
     }
 
     static final class Input
@@ -22,6 +23,8 @@ final class Engine
         String detail = "", reason = "", restriction = "Activity does not match";
     }
 
+    enum Cue { NORMAL, POTION, LOW_AMMO, EMPTY, EXPIRED }
+
     static final class Alert
     {
         final Rule rule;
@@ -29,12 +32,21 @@ final class Engine
         final String text, detail;
         final int icon, start;
         final boolean notify, passive;
+        final Cue cue;
+        final long startedAt;
         Alert(Rule r, Options o, String text, String detail, int icon, int start, boolean notify)
         {
             this(r, o, text, detail, icon, start, notify, false);
         }
         Alert(Rule r, Options o, String text, String detail, int icon, int start, boolean notify, boolean passive)
         {
+            this(r, o, text, detail, icon, start, notify, passive, Cue.NORMAL, 0);
+        }
+        Alert(Rule r, Options o, String text, String detail, int icon, int start, boolean notify,
+            boolean passive, Cue cue, long startedAt)
+        {
+            this.cue = cue;
+            this.startedAt = startedAt;
             this.passive = passive;
             this.rule = r;
             this.options = o;
@@ -111,6 +123,7 @@ final class Engine
             s.active = true;
             s.phase = phase;
             s.start = tick;
+            s.startedAt = System.nanoTime();
             s.dismissed = false;
         }
         if (s.dismissed) { in.reason = "Dismissed this time"; return null; }
@@ -139,6 +152,11 @@ final class Engine
             detail = "Not boosted";
         else if (detail.isEmpty() && r.type != Type.EVENT)
             detail = Integer.toString(in.value);
-        return new Alert(r, o, text, detail, in.icon > 0 ? in.icon : r.icon, s.start, send);
+        Cue cue = Cue.NORMAL;
+        if (r.cannonAmmo())
+            cue = r.title.equals("Cannon empty") && in.value == 1 ? Cue.EMPTY : Cue.LOW_AMMO;
+        else if (early && PotionParty.potion(r)) cue = Cue.POTION;
+        else if (timer && !early && s.armed && !r.ready && r.timed()) cue = Cue.EXPIRED;
+        return new Alert(r, o, text, detail, in.icon > 0 ? in.icon : r.icon, s.start, send, false, cue, s.startedAt);
     }
 }

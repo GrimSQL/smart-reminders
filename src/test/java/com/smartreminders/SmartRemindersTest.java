@@ -126,6 +126,7 @@ public class SmartRemindersTest
         {
             Alert a = poll(r,o);
             assertEquals(seconds,a.detail);
+            assertEquals(Cue.POTION,a.cue);
             assertEquals(t.tick == 5,a.notify);
         }
         bit(r.bit,0);
@@ -134,6 +135,12 @@ public class SmartRemindersTest
         assertTrue(due.notify);
         Alert stillDue = poll(r,o);
         assertEquals("Pot now",stillDue.detail);
+        assertEquals(Cue.EXPIRED,due.cue);
+        assertEquals(due.startedAt,stillDue.startedAt);
+        assertEquals(60,SmartRemindersOverlay.pulseAlpha(due,due.startedAt+450_000_000L));
+        assertEquals(0,SmartRemindersOverlay.pulseAlpha(stillDue,due.startedAt+900_000_000L));
+        o.pulse=false;
+        assertEquals(0,SmartRemindersOverlay.pulseAlpha(due,due.startedAt+450_000_000L));
         assertFalse(stillDue.notify);
     }
 

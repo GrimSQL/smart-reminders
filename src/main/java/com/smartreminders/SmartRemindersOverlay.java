@@ -9,10 +9,54 @@ import net.runelite.api.widgets.WidgetItem;
 import net.runelite.client.ui.overlay.*;
 import net.runelite.client.ui.ColorScheme;
 import static com.smartreminders.Engine.Alert;
+import static com.smartreminders.Engine.Cue;
 import static com.smartreminders.Rule.*;
 
 final class SmartRemindersOverlay extends Overlay
 {
+    private static final Color RED = new Color(0xffaaaa);
+    private static final Color YELLOW = new Color(0xffda67);
+    private static final java.util.Map<BufferedImage,Color> TINTS = new java.util.WeakHashMap<>();
+
+    // Sample the liquid rather than the grey glass and brown stopper. Item sprites load asynchronously.
+    static Color potionTint(BufferedImage icon)
+    {
+        if (icon == null) return null;
+        Color cached = TINTS.get(icon);
+        if (cached != null) return cached;
+        int red = 0, green = 0, blue = 0, total = 0;
+        for (int y = icon.getHeight()/3; y < icon.getHeight(); y++)
+            for (int x = icon.getWidth()/4; x < icon.getWidth()*3/4; x++)
+            {
+                int pixel = icon.getRGB(x,y);
+                if ((pixel >>> 24) < 128) continue;
+                int r = pixel >> 16 & 255, g = pixel >> 8 & 255, b = pixel & 255;
+                int weight = Math.max(r,Math.max(g,b)) - Math.min(r,Math.min(g,b));
+                if (weight < 25) continue;
+                red += r * weight;
+                green += g * weight;
+                blue += b * weight;
+                total += weight;
+            }
+        if (total == 0) return null;
+        float[] hsb = Color.RGBtoHSB(red/total,green/total,blue/total,null);
+        Color tint = Color.getHSBColor(hsb[0],Math.min(0.30f,hsb[1]),1f);
+        TINTS.put(icon,tint);
+        return tint;
+    }
+
+    static int pulseAlpha(Alert alert, long now)
+    {
+        if (!alert.options.pulse || alert.passive) return 0;
+        if (alert.cue == Cue.EXPIRED)
+        {
+            double progress = (now - alert.startedAt) / 900_000_000.0;
+            return progress < 0 || progress >= 1 ? 0 : (int)(60 * Math.sin(progress * Math.PI));
+        }
+        if (alert.rule.type != Type.TIMER && alert.rule.type != Type.BOOST && !alert.rule.cannonAmmo()) return 0;
+        return 32 + (int)(28 * Math.sin(now / 1_000_000_000.0 * Math.PI));
+    }
+
     private final SmartRemindersPlugin plugin;
     private final IntFunction<BufferedImage> image;
     private volatile List<Hit> hits = List.of();
@@ -79,17 +123,17 @@ final class SmartRemindersOverlay extends Overlay
         List<Alert> all = plugin.visible;
         if (all.isEmpty()) { hits = List.of(); return null; }
         List<Hit> next = new ArrayList<>();
-        Dimension size = paint(g,all,plugin.prefs.rows,plugin.page,image,next);
+        Dimension size = paint(g,all,plugin.prefs.rows,plugin.page,image,next,System.nanoTime());
         hits = next;
         return size;
     }
 
     static Dimension paint(Graphics2D original, List<Alert> all, int rows, int page, IntFunction<BufferedImage> image)
     {
-        return paint(original,all,rows,page,image,null);
+        return paint(original,all,rows,page,image,null,System.nanoTime());
     }
 
-    private static Dimension paint(Graphics2D original,List<Alert> all,int rows,int page,IntFunction<BufferedImage> image,List<Hit> hits)
+    static Dimension paint(Graphics2D original,List<Alert> all,int rows,int page,IntFunction<BufferedImage> image,List<Hit> hits,long now)
     {
         Graphics2D g = (Graphics2D)original.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -105,6 +149,20 @@ final class SmartRemindersOverlay extends Overlay
             Color bg = custom ? new Color(o.background) : ColorScheme.DARKER_GRAY_COLOR;
             Color fg = custom ? new Color(o.foreground) : paper ? new Color(0xffedca) : new Color(0xfafafa);
             Color accent = paper ? new Color(0xf1cc86) : bold ? new Color(0xffdb94) : new Color(o.colour);
+            boolean showIcon = o.icon && !minimal;
+            boolean tintPotion = !custom && alert.cue == Cue.POTION && alert.icon > 0;
+            BufferedImage icon = showIcon || tintPotion ? image.apply(alert.icon) : null;
+            int alpha = pulseAlpha(alert,now);
+            if (!custom)
+            {
+                if (alert.cue == Cue.EMPTY || alert.cue == Cue.EXPIRED && alpha > 0) accent = RED;
+                else if (alert.cue == Cue.LOW_AMMO) accent = YELLOW;
+                else if (tintPotion)
+                {
+                    Color tint = potionTint(icon);
+                    if (tint != null) accent = tint;
+                }
+            }
             Font label = new Font(paper ? Font.SERIF : Font.SANS_SERIF, Font.BOLD, size);
             Font value = new Font(Font.SANS_SERIF, Font.BOLD, Math.max(11, size - 1));
             FontMetrics metrics = g.getFontMetrics(label);
@@ -123,10 +181,8 @@ final class SmartRemindersOverlay extends Overlay
             g.fillRoundRect(1, y + 2, w, h, radius, radius);
             g.setColor(new Color(bg.getRed(), bg.getGreen(), bg.getBlue(), custom ? o.opacity : minimal ? 178 : 255));
             g.fillRoundRect(0,y,w,h,radius,radius);
-            if (o.pulse && !alert.passive && (alert.rule.type == Type.TIMER || alert.rule.type == Type.BOOST || alert.rule.cannonAmmo()))
+            if (alpha > 0)
             {
-                double phase = System.nanoTime() / 1_000_000_000.0 * Math.PI;
-                int alpha = 32 + (int)(28 * Math.sin(phase));
                 g.setColor(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), alpha));
                 g.fillRoundRect(0,y,w,h,radius,radius);
                 g.setColor(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), alpha * 4));
@@ -135,13 +191,12 @@ final class SmartRemindersOverlay extends Overlay
             g.setColor(accent);
             if (minimal) g.fillRect(6,y+h-2,w-12,1);
             else g.fillRoundRect(1, y + 4, bold ? 5 : 3, h - 8, 3,3);
-            if (o.icon && !minimal)
+            if (showIcon)
             {
                 int d = compact ? 19 : 26;
-                BufferedImage icon = image.apply(alert.icon);
                 if (o.pulse && alert.rule.cannonAmmo())
                 {
-                    int glow = (int)(95 + 85*Math.sin(System.nanoTime()/1_000_000_000.0*Math.PI));
+                    int glow = (int)(95 + 85*Math.sin(now/1_000_000_000.0*Math.PI));
                     g.setColor(new Color((accent.getRGB() & 0xffffff) | glow << 24,true));
                     g.fillOval(6,y+(h-d)/2-2,d+4,d+4);
                 }

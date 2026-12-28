@@ -128,6 +128,7 @@ public class PlaytestTest
         when(client.getVarpValue(VarPlayerID.ROCKTHROWER)).thenReturn(5);
         Alert a=sample(low,warning);
         assertEquals("5 left",a.detail);
+        assertEquals(Engine.Cue.LOW_AMMO,a.cue);
         assertEquals(2,a.icon);
         t.engine.dismiss(a);
         assertNull(sample(low,warning));
@@ -152,11 +153,13 @@ public class PlaytestTest
         Alert warning = sample(r,o);
         assertEquals("Cannon critical",warning.text);
         assertEquals("2 left",warning.detail);
+        assertEquals(Engine.Cue.LOW_AMMO,warning.cue);
         t.engine.dismiss(warning);
         assertNull(sample(r,o));
         Alert empty = sample(r,o);
         assertEquals("Cannon empty",empty.text);
         assertEquals("0 left",empty.detail);
+        assertEquals(Engine.Cue.EMPTY,empty.cue);
         assertTrue(empty.notify);
     }
 

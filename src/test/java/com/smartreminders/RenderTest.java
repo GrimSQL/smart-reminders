@@ -48,6 +48,41 @@ public class RenderTest
         return null;
     }
 
+    @Test public void countdownAndCannonColours() throws Exception
+    {
+        BufferedImage sprite = new BufferedImage(32,32,BufferedImage.TYPE_INT_ARGB);
+        assertNull(SmartRemindersOverlay.potionTint(sprite));
+        for (int y=14;y<25;y++) for (int x=10;x<22;x++) sprite.setRGB(x,y,0xff3366ff);
+        Color blue = SmartRemindersOverlay.potionTint(sprite);
+        assertTrue(blue.getBlue() > blue.getRed());
+        Catalogue cat = new Catalogue();
+        List<Alert> alerts = new ArrayList<>();
+        String[] names={"Prayer regeneration potion","Goading potion","Cannon low","Cannon empty"};
+        String[] values={"5s","0s - Pot now","3 left","0 left"};
+        Cue[] cues={Cue.POTION,Cue.EXPIRED,Cue.LOW_AMMO,Cue.EMPTY};
+        for (int i=0;i<names.length;i++)
+        {
+            String name=names[i];
+            Rule r=cat.rules.stream().filter(x -> x.title.equals(name)).findFirst().orElseThrow();
+            Options o=new Options(r);
+            o.icon=false;
+            alerts.add(new Alert(r,o,name,values[i],1,1,false,false,cues[i],0));
+        }
+        BufferedImage frame = new BufferedImage(330,215,BufferedImage.TYPE_INT_RGB);
+        Graphics2D g=frame.createGraphics();
+        g.setColor(net.runelite.client.ui.ColorScheme.DARK_GRAY_COLOR);
+        g.fillRect(0,0,330,215);
+        g.translate(15,14);
+        List<SmartRemindersOverlay.Hit> hits=new ArrayList<>();
+        SmartRemindersOverlay.paint(g,alerts,5,0,id -> sprite,hits,450_000_000L);
+        g.dispose();
+        int[] colours={blue.getRGB(),0xffffaaaa,0xffffda67,0xffffaaaa};
+        for (int i=0;i<4;i++) assertEquals(colours[i],frame.getRGB(17,24+hits.get(i).bounds.y));
+        File dir = new File("build/screens");
+        dir.mkdirs();
+        ImageIO.write(frame,"png",new File(dir,"countdown.png"));
+    }
+
     @Test public void render() throws Exception
     {
         BufferedImage bell = ImageIO.read(new File("icon.png"));
